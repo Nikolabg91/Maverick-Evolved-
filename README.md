@@ -6,7 +6,7 @@ An Android TV launcher without a home screen: it opens straight on content. Live
 
 Based on [Maverick System](https://github.com/Nikolabg91/Maverick-System). Kotlin and Jetpack Compose for TV. Interface in Serbian (Latin) and English.
 
-**Status: 1.0.0-alpha5.** Early test version.
+**Status: 1.0.0-alpha6.** Early test version.
 
 ![Films](screenshots/03_filmovi.png)
 
@@ -46,9 +46,9 @@ Then open **Settings → General → Launcher** and press **Set up**: Maverick b
 
 ## Phone remote: mEvolved
 
-An Android phone on the same Wi-Fi becomes the remote. Install `mEvolved` from [`releases/`](releases/), open it and scan the code from the TV (Dock → Remote).
+An Android phone on the same Wi-Fi becomes the remote. Install `mEvolved` from [`releases/`](releases/), open it and scan the code from the TV (Settings → Remote).
 
-Buttons for TV, Films, Series and Tube, a touchpad, volume and playback, and a search where season, add-on and link are picked on the phone. **TV** opens the TV app on the profile chosen in the launcher; hold it for the Live TV section.
+Buttons for TV, Films, Series and Tube, a touchpad, volume and playback, and a search where season, add-on and link are picked on the phone. **Films** and **Series** show a filter per service (Netflix, Prime Video and the others). **TV** opens the TV app on the profile chosen in the launcher; hold it for the Live TV section.
 
 | | |
 |---|---|

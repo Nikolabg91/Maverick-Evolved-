@@ -67,6 +67,10 @@ class MainActivity : ComponentActivity() {
             // Pretraga ostaje zapamcena dok se bira link (povratak na iste rezultate).
             var query by rememberSaveable { mutableStateOf("") }
             var scope by rememberSaveable { mutableStateOf(0) }
+            // Izabrana sekcija prezivi odlazak na pretragu i linkove; promena sekcije na TV-u je pomera.
+            var section by rememberSaveable { mutableStateOf<String?>(null) }
+            val shelf by client.shelf.collectAsStateWithLifecycle()
+            androidx.compose.runtime.LaunchedEffect(shelf) { section = shelf.follow(section) }
             var linksFrom by rememberSaveable { mutableStateOf(Page.REMOTE) }
             // Prozor sa linkovima na TV-u, otvoren odavde ili tasterima, otvara i zatvara istu stranu na telefonu.
             androidx.compose.runtime.LaunchedEffect(streams.open) {
@@ -117,6 +121,8 @@ class MainActivity : ComponentActivity() {
                                 onSearch = { client.clearResults(); query = ""; page = Page.KEYBOARD },
                                 onDisconnect = { client.disconnect(); page = Page.OFFLINE },
                                 onRescan = { client.pause(); page = Page.SCAN },
+                                section = section, onSection = { section = it },
+                                service = shelf.service, onService = { code -> section?.let { client.openService(it, code) } },
                             )
                         }
                     }

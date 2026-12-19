@@ -30,6 +30,13 @@ class RemoteShots {
     }
 
     @Test
+    fun filters() = shot {
+        Box(Modifier.fillMaxSize().remoteBackground()) {
+            RemoteScreen(tv, Link.CONNECTED, 0.45f, "sr", {}, {}, {}, {}, section = "movies", service = "nfx")
+        }
+    }
+
+    @Test
     fun keyboard() = shot {
         Box(Modifier.fillMaxSize().remoteBackground()) { KeyboardScreen(tv, "en", Results(), {}, {}, {}, "", {}, 0, {}) }
     }

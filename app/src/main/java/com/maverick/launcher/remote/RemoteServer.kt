@@ -45,10 +45,21 @@ data class RemoteSearch(val kind: SearchKind, val query: String, val go: Boolean
     }
 }
 
+/** Sekcija i servis za telefon, istim recima kao u komandi `O`: `movies nfx`, `live all`. */
+fun remoteShelf(tab: com.maverick.launcher.data.MediaTab, service: com.maverick.launcher.data.StreamingService?): String = when (tab) {
+    com.maverick.launcher.data.MediaTab.LIVE -> "live"
+    com.maverick.launcher.data.MediaTab.MOVIES -> "movies"
+    com.maverick.launcher.data.MediaTab.SERIES -> "series"
+    com.maverick.launcher.data.MediaTab.YOUTUBE -> "tube"
+} + " " + (service?.code ?: "all")
+
 /** Ostale komande sa telefona koje izvrsava launcher (kad je napred). */
 sealed interface RemoteAction {
     /** `O tv`: TV aplikacija na podesenom profilu; `O live|movies|series|tube`: sekcija launchera. */
-    data class Open(val section: String) : RemoteAction
+    data class Open(val section: String) : RemoteAction {
+        /** `O movies nfx`: i servis u sekciji (oznaka iz [com.maverick.launcher.data.StreamingService] ili `all`). */
+        val service: String? get() = section.substringAfter(' ', "").ifEmpty { null }
+    }
     /** `SO <kljuc>`: pusti rezultat pretrage (kljuc = "<id stavke>-<id izvora>"). */
     data class OpenResult(val key: String) : RemoteAction
     /**
@@ -73,9 +84,9 @@ data class RemoteState(
  * Server za aplikaciju mEvolved (daljinski) na telefonu (ista Wi-Fi mreza).
  * Protokol: TCP, tekstualne linije. Telefon: `HELLO <token> <ime>`; TV: `OK <ime TV-a>|<wifi>|<jacina>|<max>|<jezik sr/en>`.
  * Telefon → TV: `D/R/U/K <keycode>`, `T <tekst>`, `V <0..1000>`, `S f|s|t <upit>`, `SG`, `SO <kljuc>`,
- * `O tv|live|movies|series|tube|optimize`, `LS/LE/LA/LP/LX` (izbor linka, vidi [RemoteAction.Link]), `P` (ping).
+ * `O tv|live|movies|series|tube|optimize`, `O movies|series <servis|all>`, `LS/LE/LA/LP/LX` (izbor linka, vidi [RemoteAction.Link]), `P` (ping).
  * TV → telefon: `P`, `L sr|en` (promena jezika), `RS <json>` (rezultati pretrage, [remoteResultsJson]),
- * `ST <json>` (prozor sa linkovima, [remoteStreamsJson]).
+ * `M <sekcija> <servis|all>` (sta je izabrano na TV-u, [remoteShelf]), `ST <json>` (prozor sa linkovima, [remoteStreamsJson]).
  */
 object RemoteServer {
     const val PORT = 8642
@@ -111,6 +122,14 @@ object RemoteServer {
     fun publishStreams(json: String) {
         streams = json
         broadcast("ST $json")
+    }
+
+    @Volatile private var shelf = remoteShelf(com.maverick.launcher.data.MediaTab.LIVE, null)
+
+    /** Izabrana sekcija i servis na TV-u. */
+    fun publishShelf(value: String) {
+        shelf = value
+        broadcast("M $value")
     }
 
     private fun broadcast(line: String) {
@@ -207,6 +226,7 @@ object RemoteServer {
             if (_state.value.wifiName == null) runCatching { kotlinx.coroutines.runBlocking { refreshWifi() } }
             val (vol, max) = volume()
             send(client, "OK ${deviceName}|${_state.value.wifiName.orEmpty()}|$vol|$max|$language")
+            send(client, "M $shelf")
             send(client, "ST $streams")
             injectorExec.execute { ensureInjector() }
             while (true) {

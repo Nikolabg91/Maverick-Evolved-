@@ -21,7 +21,9 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -144,10 +146,16 @@ fun RemoteScreen(
     onSearch: () -> Unit,
     onDisconnect: () -> Unit,
     onRescan: () -> Unit,
+    /** Sekcija izabrana na telefonu; Filmovi i Serije umesto mehurica sekcija prikazuju filtere servisa. Pocetna je brise. */
+    section: String? = null,
+    onSection: (String?) -> Unit = {},
+    /** Servis izabran na TV-u i izbor novog. */
+    service: String = "all",
+    onService: (String) -> Unit = {},
 ) {
     val s = RStrings.of(lang)
-    /** Sekcija poslednji put izabrana na telefonu (svetliji mehur); Nazad i Pocetna je brisu. */
-    var section by rememberSaveable { mutableStateOf<String?>(null) }
+    val filters = section in TvShelf.FILTERED
+    if (filters && !LocalInspectionMode.current) BackHandler { onSection(null) }
     var typing by rememberSaveable { mutableStateOf(false) }
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         val scale = minOf(maxWidth.value / DESIGN_W, maxHeight.value / DESIGN_H)
@@ -159,15 +167,21 @@ fun RemoteScreen(
             Column(Modifier.fillMaxSize().padding(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 20.dp)) {
                 Header(tv, link, s, send, onDisconnect, onRescan)
                 Spacer(Modifier.height(10.dp))
-                SectionBubbles(s, section, { section = it }, send)
+                AnimatedContent(
+                    if (filters) section else null,
+                    transitionSpec = { (fadeIn(tween(200)) + scaleIn(spring(dampingRatio = 0.7f, stiffness = 320f), initialScale = 0.94f)) togetherWith fadeOut(tween(120)) },
+                    label = "sections",
+                ) { shown ->
+                    if (shown == null) SectionBubbles(s, section, onSection, send)
+                    else ServiceFilters(s, if (shown == "movies") s.movies else s.series, service, onService) { onSection(null) }
+                }
                 Spacer(Modifier.height(14.dp))
                 // Navigacija i jacina od mehurica sekcija sve do reda medija.
                 Row(Modifier.fillMaxWidth().weight(1f)) {
                     Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            // Posle njih TV vise nije sigurno na izabranoj sekciji.
-                            IconKey(Icons.AutoMirrored.Rounded.ArrowBack, KeyEvent.KEYCODE_BACK, send, Modifier.weight(1f)) { section = null }
-                            IconKey(Icons.Rounded.Home, KeyEvent.KEYCODE_HOME, send, Modifier.weight(1f)) { section = null }
+                            IconKey(Icons.AutoMirrored.Rounded.ArrowBack, KeyEvent.KEYCODE_BACK, send, Modifier.weight(1f)) { if (!filters) onSection(null) }
+                            IconKey(Icons.Rounded.Home, KeyEvent.KEYCODE_HOME, send, Modifier.weight(1f)) { onSection(null) }
                         }
                         // D-pad: najveci krug koji staje u preostali prostor, centriran.
                         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {

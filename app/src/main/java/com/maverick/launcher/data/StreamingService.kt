@@ -9,7 +9,11 @@ enum class StreamingService(val code: String, val provider: Provider) {
     HULU("hlu", Providers.HULU),
     MAX("hbm", Providers.MAX),
     DISNEY("dnp", Providers.DISNEY),
-    PEACOCK("pcp", Providers.PEACOCK),
+    PEACOCK("pcp", Providers.PEACOCK);
+
+    companion object {
+        fun of(code: String?) = entries.firstOrNull { it.code == code }
+    }
 }
 
 private const val GENRE_MIN = 5

@@ -66,6 +66,23 @@ data class Results(val query: String = "", val busy: Boolean = false, val items:
     }
 }
 
+/** Sta je izabrano na TV-u: [tab] = live / movies / series / tube, [service] = oznaka servisa ili `all`. Prazno = TV jos nije javio. */
+data class TvShelf(val tab: String = "", val service: String = "all") {
+    /** Koju sekciju telefon treba da prikaze posle promene na TV-u, ako je sada na [shown]. Sam nikad ne ulazi u filtere. */
+    fun follow(shown: String?): String? = when {
+        shown == null || tab.isEmpty() || tab == shown -> shown
+        shown in FILTERED && tab in FILTERED -> tab
+        else -> null
+    }
+
+    companion object {
+        /** Sekcije koje imaju filtere servisa. */
+        val FILTERED = setOf("movies", "series")
+
+        fun parse(text: String): TvShelf? = text.trim().split(' ').takeIf { it[0].isNotEmpty() }?.let { TvShelf(it[0], it.getOrNull(1) ?: "all") }
+    }
+}
+
 data class StreamAddon(val key: Int, val name: String)
 data class StreamLink(val title: String, val quality: String, val size: String, val seeds: String)
 data class StreamEpisode(val id: String, val number: Int, val title: String)
@@ -136,6 +153,16 @@ class RemoteClient(context: Context) {
     private val _streams = MutableStateFlow(Streams())
     val streams: StateFlow<Streams> = _streams.asStateFlow()
 
+    /** Sekcija i servis izabrani na TV-u (`M movies nfx`). */
+    private val _shelf = MutableStateFlow(TvShelf())
+    val shelf: StateFlow<TvShelf> = _shelf.asStateFlow()
+
+    /** Otvori servis u sekciji; izbor se na telefonu vidi odmah, TV ga posle potvrdi. */
+    fun openService(tab: String, service: String) {
+        send("O $tab $service")
+        _shelf.value = TvShelf(tab, service)
+    }
+
     /** Odmah po dodiru na film: strana sa linkovima, dok TV ne javi svoj prozor. */
     fun expectStreams(r: TvResult) {
         _streams.value = Streams(open = true, title = r.title, subtitle = r.subtitle, image = r.image, busy = true)
@@ -157,6 +184,7 @@ class RemoteClient(context: Context) {
         when {
             line.startsWith("L ") -> setLang(line.drop(2).trim())
             line.startsWith("RS ") -> Results.parse(line.drop(3))?.let { _results.value = it }
+            line.startsWith("M ") -> TvShelf.parse(line.drop(2))?.let { _shelf.value = it }
             line.startsWith("ST ") -> Streams.parse(line.drop(3))?.let { _streams.value = it }
         }
     }

@@ -109,6 +109,12 @@ class MainActivity : ComponentActivity() {
                 .debounce(150)
                 .collect { json -> com.maverick.launcher.remote.RemoteServer.publishResults(json()) }
         }
+        // Telefon prati sekciju i servis (filteri na daljinskom).
+        lifecycleScope.launch {
+            kotlinx.coroutines.flow.combine(viewModel.mediaTab, viewModel.service) { tab, service -> com.maverick.launcher.remote.remoteShelf(tab, service) }
+                .debounce(60)
+                .collect { com.maverick.launcher.remote.RemoteServer.publishShelf(it) }
+        }
         // Prozor sa dodacima i linkovima se vidi i bira i na telefonu.
         lifecycleScope.launch {
             viewModel.streams.debounce(60).collect { com.maverick.launcher.remote.RemoteServer.publishStreams(com.maverick.launcher.remote.remoteStreamsJson(it)) }
@@ -312,14 +318,14 @@ class MainActivity : ComponentActivity() {
 
     private fun runRemote(a: com.maverick.launcher.remote.RemoteAction) {
         when (a) {
-            is com.maverick.launcher.remote.RemoteAction.Open -> when (a.section) {
+            is com.maverick.launcher.remote.RemoteAction.Open -> when (a.section.substringBefore(' ')) {
                 // TV aplikacija na profilu iz podesavanja; "live" = sekcija TV uzivo u launcheru.
                 "tv" -> openTvFromRemote()
                 "live" -> viewModel.remoteMediaTab(com.maverick.launcher.data.MediaTab.LIVE)
                 "cinema" -> viewModel.remoteMediaTab(viewModel.mediaTab.value.takeIf { it != com.maverick.launcher.data.MediaTab.LIVE } ?: com.maverick.launcher.data.MediaTab.MOVIES)
                 "music" -> { viewModel.closeDock(); viewModel.openMusic(::launch) }
-                "movies" -> viewModel.remoteMediaTab(com.maverick.launcher.data.MediaTab.MOVIES)
-                "series" -> viewModel.remoteMediaTab(com.maverick.launcher.data.MediaTab.SERIES)
+                "movies" -> viewModel.remoteMediaTab(com.maverick.launcher.data.MediaTab.MOVIES, a.service)
+                "series" -> viewModel.remoteMediaTab(com.maverick.launcher.data.MediaTab.SERIES, a.service)
                 "tube" -> viewModel.remoteMediaTab(com.maverick.launcher.data.MediaTab.YOUTUBE)
                 "recent", "playlists", "genres" -> viewModel.remoteMusicJump(a.section)
                 "optimize" -> optimizeNow()

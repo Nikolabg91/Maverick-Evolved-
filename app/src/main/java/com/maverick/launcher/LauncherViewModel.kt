@@ -629,9 +629,11 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
     val musicJump: StateFlow<Pair<String, Int>?> = _musicJump.asStateFlow()
 
     /** Sa telefona: sekcija na izabranom tabu. */
-    fun remoteMediaTab(tab: MediaTab) {
+    fun remoteMediaTab(tab: MediaTab, service: String? = null) {
         closeStreams()
         selectMediaTab(tab)
+        // Bez oznake ostaje servis koji je vec izabran; "all" (ili nepoznat) = sve.
+        if (service != null) selectService(StreamingService.of(service))
         openScreen(Screen.MEDIA)
     }
 

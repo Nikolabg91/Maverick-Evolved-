@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -44,7 +45,7 @@ import com.maverick.launcher.ui.theme.Accents
 
 /** PODESAVANJA: mehuri razlicitih velicina (kao u mockup-u). Svaki otvara svoju stranicu. */
 @Composable
-fun SettingsScreen(state: LauncherUiState, actions: LauncherActions, focusEnabled: Boolean) {
+fun SettingsScreen(state: LauncherUiState, actions: LauncherActions, focusEnabled: Boolean, onRemoteQr: () -> Unit = {}) {
     val s = LocalStrings.current
     // Fokus se vraca na mehur iz kog se izaslo (FocusMemory), ne na prvi.
     val reqs = remember { HashMap<String, FocusRequester>() }
@@ -66,8 +67,16 @@ fun SettingsScreen(state: LauncherUiState, actions: LauncherActions, focusEnable
                 Row(horizontalArrangement = Arrangement.spacedBy(30.dp), verticalAlignment = Alignment.CenterVertically) {
                     Tile(
                         Screen.SET_PROFILE, req(Screen.SET_PROFILE.name), Icons.Filled.Person, s.profile,
-                        state.activeProfile?.name ?: s.setProfileDesc, 340.dp, 112.dp, 61, focusEnabled, actions, horizontal = true,
+                        state.activeProfile?.name ?: s.setProfileDesc, 270.dp, 112.dp, 61, focusEnabled, actions, horizontal = true,
                     )
+                    // QR za telefon je uvek ovde, i kad je dugme u docku iskljuceno.
+                    GlassBubble(
+                        onClick = onRemoteQr,
+                        modifier = Modifier.focusRequester(req("remote")).remember("remote").size(290.dp, 112.dp),
+                        tint = Accents.Settings,
+                        seed = 67,
+                        focusEnabled = focusEnabled,
+                    ) { TileLabel(Icons.Filled.QrCode2, s.remoteButton, s.evo.remoteDesc, horizontal = true) }
                     // Android podesavanja: otvara sistemska podesavanja.
                     GlassBubble(
                         onClick = actions.openSystemSettings,

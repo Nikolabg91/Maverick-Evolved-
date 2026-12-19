@@ -78,4 +78,14 @@ class ProtocolTest {
         assertEquals(false, o.getBoolean("busy"))
         assertEquals(false, JSONObject(remoteStreamsJson(null)).getBoolean("open"))
     }
+
+    @Test
+    fun sectionWithService() {
+        val nfx = com.maverick.launcher.data.StreamingService.NETFLIX
+        assertEquals("movies nfx", remoteShelf(com.maverick.launcher.data.MediaTab.MOVIES, nfx))
+        assertEquals("tube all", remoteShelf(com.maverick.launcher.data.MediaTab.YOUTUBE, null))
+        assertEquals("nfx", RemoteAction.Open("series nfx").service)
+        assertEquals(null, RemoteAction.Open("movies").service)
+        assertEquals(nfx, com.maverick.launcher.data.StreamingService.of("nfx"))
+    }
 }

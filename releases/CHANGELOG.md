@@ -1,5 +1,9 @@
 # Changelog
 
+## mEvolved 1.0.0-alpha3 and launcher 1.0.0-alpha6
+- Remote: Movies and Series show filters with service logos; the phone and the TV follow each other.
+- Launcher: the QR code for the phone is always available in Settings.
+
 ## mEvolved 1.0.0-alpha2
 - Fixed a crash at phone start when mEvolved is the home screen.
 - The scan screen explains where the code is in the new launcher.

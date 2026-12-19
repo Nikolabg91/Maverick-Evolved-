@@ -20,6 +20,7 @@ data class EvoStrings(
     val others: String, val back: String, val openOther: (String) -> String, val connection: String, val connectionDesc: String,
     val revertDesc: (String) -> String, val confirm: String,
     val clockBar: String, val nextToClock: String, val moviesSeries: String, val automatic: String,
+    val remoteDesc: String,
     val start: String, val cleanNow: String, val cleanNowDesc: String,
 ) {
     /** Naslovi polica TV uzivo stizu kao kljucevi. */
@@ -56,6 +57,7 @@ data class EvoStrings(
             mainLauncher = "Maverick je glavni launcher", mainDesc = "Home dugme, paljenje TV-a i izlaz iz aplikacija vode na Maverick.",
             mainReady = "Podešeno", mainSet = "Podesi sve", mainOther = { "Sada je glavni: $it. Jednim pritiskom Maverick preuzima početni ekran i Home dugme, a ostale launchere gasi." },
             homeKey = "Čuvaj Home dugme", homeKeyDesc = "Servis pristupačnosti: Home uvek otvara Maverick, čak i ako se pojavi drugi launcher.",
+            remoteDesc = "Poveži telefon (mEvolved)",
             stockOff = "Isključi fabrički launcher", stockOffDesc = "Google TV početni ekran se ne pokreće. Ništa se ne briše.", stockKept = "Na ovom TV-u mora da ostane uključen, jer bez njega sistem ne radi ispravno.",
             others = "Ostalo", back = "Vrati prethodni launcher", openOther = { "Otvori $it" }, connection = "ADB veza", connectionDesc = "Preko nje Maverick menja gornje opcije i otvara sadržaj bez menija drugih aplikacija.",
             revertDesc = { "Početni ekran je ponovo $it, a Maverick ostaje instaliran." }, confirm = "Pritisni još jednom",
@@ -84,6 +86,7 @@ data class EvoStrings(
             mainLauncher = "Maverick is the main launcher", mainDesc = "The Home button, turning the TV on and leaving apps all lead to Maverick.",
             mainReady = "All set", mainSet = "Set up", mainOther = { "The main one is now: $it. One press lets Maverick take over the home screen and the Home button and turns the other launchers off." },
             homeKey = "Guard the Home button", homeKeyDesc = "Accessibility service: Home always opens Maverick, even if another launcher shows up.",
+            remoteDesc = "Connect a phone (mEvolved)",
             stockOff = "Turn off the stock launcher", stockOffDesc = "The Google TV home screen doesn't start. Nothing is deleted.", stockKept = "It has to stay on here, because this TV doesn't work properly without it.",
             others = "Other", back = "Go back to the previous launcher", openOther = { "Open $it" }, connection = "ADB connection", connectionDesc = "Maverick uses it for the options above and to open content without other apps' menus.",
             revertDesc = { "$it becomes the home screen again; Maverick stays installed." }, confirm = "Press once more",

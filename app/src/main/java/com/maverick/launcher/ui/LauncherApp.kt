@@ -166,7 +166,7 @@ fun LauncherApp(state: LauncherUiState, actions: LauncherActions) {
                             Screen.MEDIA -> MediaScreen(state, actions, contentFocus)
                             Screen.SEARCH -> SearchScreen(state, actions, contentFocus)
                             Screen.MUSIC -> MusicScreen(state, actions, contentFocus)
-                            Screen.SETTINGS -> SettingsScreen(state, actions, contentFocus)
+                            Screen.SETTINGS -> SettingsScreen(state, actions, contentFocus, onRemoteQr = { remoteQr = true })
                             Screen.SET_GENERAL -> GeneralSettingsScreen(state, actions, contentFocus)
                             Screen.SET_PROFILE -> ProfileSettingsScreen(state, actions, contentFocus)
                             Screen.SET_APPEARANCE -> AppearanceSettingsScreen(state, actions, contentFocus)

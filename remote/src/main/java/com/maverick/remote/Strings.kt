@@ -6,6 +6,7 @@ data class RStrings(
     val movies: String,
     val series: String,
     val tube: String,
+    val all: String,
     val search: String,
     val typeHint: String,
     val hintMovies: String,
@@ -34,7 +35,7 @@ data class RStrings(
 ) {
     companion object {
         val SR = RStrings(
-            tv = "TV", search = "PRETRAGA", typeHint = "Kucaj na TV-u",
+            tv = "TV", all = "SVE", search = "PRETRAGA", typeHint = "Kucaj na TV-u",
             movies = "FILMOVI", series = "SERIJE", tube = "TUBE",
             hintMovies = "Naziv filma", hintSeries = "Naziv serije", hintTube = "Pretraži YouTube",
             searching = "Tražim…", noResults = "Nema rezultata",
@@ -47,7 +48,7 @@ data class RStrings(
             updateCheck = "Proveri ažuriranja", updateNone = "Imaš najnoviju verziju", updateCheckFailed = "Provera nije uspela, ima li interneta?",
         )
         val EN = RStrings(
-            tv = "TV", search = "SEARCH", typeHint = "Type on the TV",
+            tv = "TV", all = "ALL", search = "SEARCH", typeHint = "Type on the TV",
             movies = "MOVIES", series = "SERIES", tube = "TUBE",
             hintMovies = "Movie title", hintSeries = "Series title", hintTube = "Search YouTube",
             searching = "Searching…", noResults = "No results",

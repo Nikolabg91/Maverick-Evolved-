@@ -1,20 +1,20 @@
 {
   "launcher": {
-    "versionCode": 5,
-    "versionName": "1.0.0-alpha5",
-    "apk": "Maverick-Evolved-1.0.0-alpha5.apk",
+    "versionCode": 6,
+    "versionName": "1.0.0-alpha6",
+    "apk": "Maverick-Evolved-1.0.0-alpha6.apk",
     "notes": {
-      "sr": "Podrška za novi daljinski mEvolved: izbor torenta na telefonu i TV aplikacija na tvom profilu.",
-      "en": "Support for the new mEvolved remote: pick links on the phone, TV app on your profile."
+      "sr": "QR kod za telefon je uvek u Podešavanjima. Podrška za filtere servisa na daljinskom.",
+      "en": "The phone QR code is always in Settings. Support for service filters on the remote."
     }
   },
   "remote": {
-    "versionCode": 2,
-    "versionName": "1.0.0-alpha2",
-    "apk": "mEvolved-1.0.0-alpha2.apk",
+    "versionCode": 3,
+    "versionName": "1.0.0-alpha3",
+    "apk": "mEvolved-1.0.0-alpha3.apk",
     "notes": {
-      "sr": "Ispravljeno rušenje pri paljenju telefona kad je mEvolved početni ekran.",
-      "en": "Fixed a crash at phone start when mEvolved is the home screen."
+      "sr": "Filmovi i Serije: filteri sa logoima servisa.",
+      "en": "Movies and Series: filters with service logos."
     }
   }
 }
