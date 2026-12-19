@@ -186,7 +186,7 @@ private fun Overlay(granted: Boolean, onAsk: () -> Unit) {
             BasicText("SKENIRAJ QR KOD", style = TextStyle(Color.White, 20.sp, FontWeight.Bold, letterSpacing = 1.2.sp))
             Spacer(Modifier.height(8.dp))
             BasicText(
-                "Na TV-u otvori Početnu i izaberi dugme QR pored podešavanja. Telefon i TV moraju biti na istoj Wi-Fi mreži.",
+                "Na TV-u otvori dock i izaberi Daljinski (QR). Ako ga nema, uključi ga u Podešavanja → Izgled → Dock. Telefon i TV moraju biti na istoj Wi-Fi mreži.",
                 style = TextStyle(Color.White.copy(alpha = 0.62f), 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center),
             )
         }
