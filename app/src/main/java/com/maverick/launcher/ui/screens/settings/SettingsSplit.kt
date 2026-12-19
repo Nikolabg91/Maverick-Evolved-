@@ -147,17 +147,19 @@ fun SettingsSplitPage(
             Spacer(Modifier.width(26.dp))
             Box(Modifier.width(1.dp).fillMaxHeight().padding(vertical = 8.dp).background(Color.White.copy(alpha = 0.10f)))
             Spacer(Modifier.width(26.dp))
+            // Poruka stoji iznad liste (ne kao stavka): inace pomeri redove i fokus pobegne iz liste.
+            Column(Modifier.weight(1f).fillMaxHeight()) {
+            banner?.invoke()
             key(sections[selected].key) {
                 LazyColumn(
                     modifier = Modifier
                         .weight(1f)
-                        .fillMaxHeight()
+                        .fillMaxWidth()
                         .onFocusChanged { rightHasFocus = it.hasFocus }
                         .topFade(LocalHeaderBackground.current, 6.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     contentPadding = PaddingValues(start = 4.dp, end = 8.dp, top = 6.dp, bottom = 140.dp),
                 ) {
-                    if (banner != null) item { banner() }
                     item {
                         Column(Modifier.padding(bottom = 6.dp)) {
                             Text(sections[selected].title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
@@ -168,6 +170,7 @@ fun SettingsSplitPage(
                     }
                     sections[selected].content(this)
                 }
+            }
             }
         }
     }
@@ -254,6 +257,17 @@ private fun RowTexts(title: String, desc: String?, modifier: Modifier) {
 private fun rememberFocus(): Pair<Boolean, Modifier> {
     var focused by remember { mutableStateOf(false) }
     return focused to Modifier.onFocusChanged { focused = it.isFocused }
+}
+
+/** Red koji radi jednu stvar: OK bilo gde na redu. Desno stanje ([ok]: zeleno / crveno / bez tacke). */
+@Composable
+fun StepRow(title: String, desc: String?, action: String, focusEnabled: Boolean, modifier: Modifier = Modifier, ok: Boolean? = null, onClick: () -> Unit) {
+    val (focused, fm) = rememberFocus()
+    GlassRowBase(focused, focusEnabled, onClick, modifier.then(fm)) {
+        RowTexts(title, desc, Modifier.weight(1f))
+        if (ok != null) Box(Modifier.size(9.dp).background(if (ok) Color(0xFF4CD07D) else Color(0xFFFF6B5A), CircleShape))
+        Text(action, color = Color.White.copy(alpha = if (focused) 1f else 0.75f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    }
 }
 
 /** Prekidac: ceo red je dugme, OK menja Ukljuceno/Iskljuceno. */

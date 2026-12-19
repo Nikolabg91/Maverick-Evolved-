@@ -26,6 +26,7 @@ NAMES = {
     "evoTvProfile": "09_profil_tv",
     "evoDock": "10_dock_levo",
     "evoSearch": "12_pretraga",
+    "evoSettingsLauncher": "09b_podesavanja_launcher",
     "evoDockNeon": "11_dock_neon",
     "search": "13_search",
     "music": "14_music",

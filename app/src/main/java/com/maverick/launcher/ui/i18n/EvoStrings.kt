@@ -14,6 +14,11 @@ data class EvoStrings(
     val openingChannel: String, val openingMovie: String, val openingVideo: String, val channelNotFound: String, val noStremio: String,
     val theme: String, val themeDesc: String,
     val cast: String, val director: String, val holdOk: (Boolean) -> String,
+    val likes: (String) -> String,
+    val mainLauncher: String, val mainDesc: String, val mainReady: String, val mainSet: String, val mainOther: (String) -> String,
+    val homeKey: String, val homeKeyDesc: String, val stockOff: String, val stockOffDesc: String, val stockKept: String,
+    val others: String, val back: String, val openOther: (String) -> String, val connection: String, val connectionDesc: String,
+    val revertDesc: (String) -> String, val confirm: String,
 ) {
     /** Naslovi polica TV uzivo stizu kao kljucevi. */
     fun liveShelf(key: String): String = when (key) {
@@ -46,6 +51,13 @@ data class EvoStrings(
             channelNotFound = "Ovaj kanal nije pronađen u TV aplikaciji", noStremio = "Stremio nije instaliran na ovom uređaju",
             theme = "Tema", themeDesc = "Stil staklenih elemenata: mehurići sa drhtanjem, glatko staklo ili Neon (uglaste ploče sa neonskim svetlom).",
             cast = "Uloge", director = "Režija", holdOk = { on -> if (on) "Na listi  ·  drži OK da ukloniš" else "Drži OK da dodaš na listu" },
+            likes = { "$it sviđanja" },
+            mainLauncher = "Maverick je glavni launcher", mainDesc = "Home dugme, paljenje TV-a i izlaz iz aplikacija vode na Maverick.",
+            mainReady = "Podešeno", mainSet = "Podesi sve", mainOther = { "Sada je glavni: $it. Jednim pritiskom Maverick preuzima početni ekran i Home dugme, a ostale launchere gasi." },
+            homeKey = "Čuvaj Home dugme", homeKeyDesc = "Servis pristupačnosti: Home uvek otvara Maverick, čak i ako se pojavi drugi launcher.",
+            stockOff = "Isključi fabrički launcher", stockOffDesc = "Google TV početni ekran se ne pokreće. Ništa se ne briše.", stockKept = "Na ovom TV-u mora da ostane uključen, jer bez njega sistem ne radi ispravno.",
+            others = "Ostalo", back = "Vrati prethodni launcher", openOther = { "Otvori $it" }, connection = "ADB veza", connectionDesc = "Preko nje Maverick menja gornje opcije i otvara sadržaj bez menija drugih aplikacija.",
+            revertDesc = { "Početni ekran je ponovo $it, a Maverick ostaje instaliran." }, confirm = "Pritisni još jednom",
         )
         val EN = EvoStrings(
             tabLive = "Live TV", all = "All", watch = "Watch", resume = "Resume", addList = "My list", inList = "In my list",
@@ -66,6 +78,13 @@ data class EvoStrings(
             channelNotFound = "This channel wasn't found in the TV app", noStremio = "Stremio isn't installed on this device",
             theme = "Theme", themeDesc = "Style of the glass elements: wobbling bubbles, smooth glass, or Neon (chamfered panels with neon light).",
             cast = "Cast", director = "Director", holdOk = { on -> if (on) "In your list  ·  hold OK to remove" else "Hold OK to add to your list" },
+            likes = { "$it likes" },
+            mainLauncher = "Maverick is the main launcher", mainDesc = "The Home button, turning the TV on and leaving apps all lead to Maverick.",
+            mainReady = "All set", mainSet = "Set up", mainOther = { "The main one is now: $it. One press lets Maverick take over the home screen and the Home button and turns the other launchers off." },
+            homeKey = "Guard the Home button", homeKeyDesc = "Accessibility service: Home always opens Maverick, even if another launcher shows up.",
+            stockOff = "Turn off the stock launcher", stockOffDesc = "The Google TV home screen doesn't start. Nothing is deleted.", stockKept = "It has to stay on here, because this TV doesn't work properly without it.",
+            others = "Other", back = "Go back to the previous launcher", openOther = { "Open $it" }, connection = "ADB connection", connectionDesc = "Maverick uses it for the options above and to open content without other apps' menus.",
+            revertDesc = { "$it becomes the home screen again; Maverick stays installed." }, confirm = "Press once more",
         )
     }
 }

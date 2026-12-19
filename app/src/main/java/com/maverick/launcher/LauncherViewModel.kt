@@ -265,7 +265,21 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
     private val _details = MutableStateFlow<Map<String, com.maverick.launcher.data.CinemetaSource.Meta>>(emptyMap())
     val details: StateFlow<Map<String, com.maverick.launcher.data.CinemetaSource.Meta>> = _details.asStateFlow()
 
+    private val _videos = MutableStateFlow<Map<String, com.maverick.launcher.data.YoutubeSource.Video>>(emptyMap())
+    val videos: StateFlow<Map<String, com.maverick.launcher.data.YoutubeSource.Video>> = _videos.asStateFlow()
+
+    private fun loadVideo(item: ContentItem) {
+        val id = com.maverick.launcher.data.YoutubeSource.videoId(item) ?: return
+        if (id in _videos.value) return
+        viewModelScope.launch {
+            runCatching { contentRepository.video(id, settings.value.language) }
+                .onFailure { com.maverick.launcher.data.DebugLog.log("youtube", "details $id: ${it.message}") }
+                .getOrNull()?.let { v -> _videos.update { (if (it.size > 200) emptyMap() else it) + (id to v) } }
+        }
+    }
+
     fun loadDetails(item: ContentItem) {
+        if (item.type == com.maverick.launcher.data.ContentType.VIDEO) return loadVideo(item)
         val id = item.imdbId ?: return
         if (id in _details.value) return
         viewModelScope.launch {
@@ -708,29 +722,54 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * Maverick kao podrazumevani launcher. Sa ADB-om: uloga HOME, pa set-home-activity; ako TV ni to ne dozvoli
-     * (npr. Google TV bez root-a), Maverick preuzima Home dugme preko svog servisa pristupacnosti.
+     * Maverick kao glavni launcher, sve jednim pritiskom. Sa ADB-om: uloga HOME (pa set-home-activity), servis za
+     * Home dugme, gase se servisi drugih launchera i fabricki launcher. Ako TV ne da ulogu, ostaje servis za Home.
      * Bez ADB-a: sistemski zahtev za ulogu ([askRole], mora "for result"), inace podesavanja pristupacnosti.
      */
     fun makeDefault(okText: String, msg: SetupStrings, askRole: () -> Boolean) = runSystem {
         com.maverick.launcher.data.DebugLog.log("setup", "make default: current home=${LauncherSystem.defaultHome(app)}")
         snapshotPreviousHome()
-        if (LauncherSystem.isDefault(app)) return@runSystem okText
         if (adbWorks()) {
-            runCatching { adb.shell("cmd role add-role-holder --user 0 android.app.role.HOME ${app.packageName}") }
-            delay(400)
+            if (!LauncherSystem.isDefault(app)) {
+                runCatching { adb.shell("cmd role add-role-holder --user 0 android.app.role.HOME ${app.packageName}") }
+                delay(400)
+            }
             if (!LauncherSystem.isDefault(app)) {
                 runCatching { adb.shell("cmd package set-home-activity --user 0 ${app.packageName}/com.maverick.launcher.MainActivity") }
                 delay(400)
             }
-            if (LauncherSystem.isDefault(app)) return@runSystem okText
-            com.maverick.launcher.data.DebugLog.log("setup", "role + set-home-activity refused, home=${LauncherSystem.defaultHome(app)}; enabling Home button service")
             enableHomeService()
-            return@runSystem msg.homeByService
+            if (!LauncherSystem.isDefault(app)) {
+                com.maverick.launcher.data.DebugLog.log("setup", "role + set-home-activity refused, home=${LauncherSystem.defaultHome(app)}")
+                return@runSystem msg.homeByService
+            }
+            stopOtherServices()
+            disableStock()
+            return@runSystem okText
         }
+        if (LauncherSystem.isDefault(app)) return@runSystem homeServiceByHand(msg)
         com.maverick.launcher.data.DebugLog.log("setup", "no ADB: asking the system for the HOME role")
         if (askRole()) return@runSystem msg.homeAsk
         homeRoleRefused(msg)
+    }
+
+    /** Ukljuci / iskljuci servis za Home dugme. Bez ADB-a ga korisnik menja u podesavanjima pristupacnosti. */
+    fun setHomeService(enabled: Boolean, okText: String, msg: SetupStrings) = runSystem {
+        if (!adbWorks()) return@runSystem homeServiceByHand(msg)
+        if (enabled) enableHomeService() else {
+            settingsRepository.update { it.copy(overrideHome = false, skipStockLauncher = false) }
+            val kept = LauncherSystem.accessibilityServices(app).split(':')
+                .filter { it.isNotBlank() && !it.startsWith(app.packageName + "/") }.joinToString(":")
+            adb.shell("settings put secure enabled_accessibility_services '$kept'")
+            if (kept.isEmpty()) adb.shell("settings put secure accessibility_enabled 0")
+        }
+        okText
+    }
+
+    private fun homeServiceByHand(msg: SetupStrings): String {
+        settingsRepository.update { it.copy(overrideHome = true, skipStockLauncher = true) }
+        openSettingsScreen(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        return msg.homeServiceToggle
     }
 
     /** Sistem nije dao ulogu HOME (ili je nema): Home dugme preko naseg servisa, korisnik ga ukljucuje rucno. */
@@ -773,12 +812,18 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
             settingsRepository.updateDevice { it.copy(disabledByUs = it.disabledByUs - targets.toSet()) }
         } else {
             snapshotPreviousHome()
-            // Guarded launchers stay on (and are healed if an older version turned them off).
-            stock.filter { it.guarded && !it.enabled }.forEach { adb.shell("pm enable ${it.packageName}") }
-            targets.forEach { adb.shell("pm disable-user --user 0 $it") }
-            settingsRepository.updateDevice { it.copy(disabledByUs = it.disabledByUs + targets) }
+            disableStock()
         }
         okText
+    }
+
+    /** Guarded launchers stay on (and are healed if an older version turned them off). */
+    private suspend fun disableStock() {
+        val stock = LauncherSystem.stockLaunchers(app)
+        stock.filter { it.guarded && !it.enabled }.forEach { adb.shell("pm enable ${it.packageName}") }
+        val targets = stock.filter { it.enabled && !it.guarded }.map { it.packageName }
+        targets.forEach { adb.shell("pm disable-user --user 0 $it") }
+        if (targets.isNotEmpty()) settingsRepository.updateDevice { it.copy(disabledByUs = it.disabledByUs + targets) }
     }
 
     /**
@@ -788,12 +833,13 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
      */
     fun revertLauncher(okText: String, openHome: (String?) -> Unit) = runSystem {
         val s = device.value
+        val target = LauncherSystem.restorableHome(app, s.previousHome)
         settingsRepository.update { it.copy(overrideHome = false, skipStockLauncher = false) }
         try {
-            s.disabledByUs.forEach { adb.shell("pm enable $it") }
+            (s.disabledByUs + listOfNotNull(target)).forEach { adb.shell("pm enable $it") }
             // Home first: LauncherGuard puts the other launcher's services back off while Maverick holds Home.
-            s.previousHome?.let { adb.shell("cmd role add-role-holder --user 0 android.app.role.HOME $it") }
-            (s.revokedByUs + listOfNotNull(s.previousHome)).forEach { runCatching { adb.shell("pm grant $it $WRITE_SECURE") } }
+            target?.let { adb.shell("cmd role add-role-holder --user 0 android.app.role.HOME $it") }
+            (s.revokedByUs + listOfNotNull(target)).forEach { runCatching { adb.shell("pm grant $it $WRITE_SECURE") } }
             val ours = app.packageName + "/"
             val current = LauncherSystem.accessibilityServices(app)
             val wanted = (current.split(':') + s.previousAccessibility.orEmpty().split(':'))
@@ -803,7 +849,7 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
                 adb.shell("settings put secure accessibility_enabled ${if (wanted.isEmpty()) 0 else 1}")
             }
             settingsRepository.updateDevice { it.copy(disabledByUs = emptySet(), revokedByUs = emptySet()) }
-            openHome(s.previousHome)
+            openHome(target)
             okText
         } catch (e: Exception) {
             openHome(null)
@@ -1043,6 +1089,11 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
             openSettingsScreen(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
             throw IllegalStateException("${msg.adbOff} ${msg.otherManual}")
         }
+        stopOtherServices()
+        okText
+    }
+
+    private suspend fun stopOtherServices() {
         val homes = LauncherSystem.launchers(app).map { it.packageName }.toSet()
         val current = LauncherSystem.accessibilityServices(app)
         val kept = current.split(':').filter { it.isNotBlank() && it.substringBefore('/') !in homes }.joinToString(":")
@@ -1057,7 +1108,6 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
                 runCatching { adb.shell("pm revoke $pkg $WRITE_SECURE") }.isSuccess
         }
         if (revoked.isNotEmpty()) settingsRepository.updateDevice { it.copy(revokedByUs = it.revokedByUs + revoked) }
-        okText
     }
 
     // ---------- Azuriranje ----------

@@ -14,6 +14,23 @@ class YoutubeSource {
 
     private val cache = HashMap<String, Cached>()
 
+    /** Podaci o snimku za info panel (sve vec formatirano na jeziku interfejsa). */
+    data class Video(
+        val id: String, val channel: String? = null, val subscribers: String? = null, val views: String? = null,
+        val date: String? = null, val ago: String? = null, val likes: String? = null, val duration: String? = null, val description: String? = null,
+    )
+
+    private fun context(hl: String) = JSONObject().put("client", JSONObject().put("clientName", "WEB").put("clientVersion", CLIENT_VERSION)
+        .put("hl", hl).put("gl", java.util.Locale.getDefault().country.ifBlank { "US" }))
+
+    /** Pregledi, datum, kanal, lajkovi, opis ("next") i trajanje ("player"). [hl] = "sr-Latn" / "en". */
+    fun video(id: String, hl: String): Video {
+        fun ask(ep: String) = JSONObject(Http.postJson("https://www.youtube.com/youtubei/v1/$ep?prettyPrint=false", JSONObject().put("context", context(hl)).put("videoId", id)))
+        val v = parseVideo(id, ask("next"))
+        val seconds = runCatching { ask("player").optJSONObject("videoDetails")?.optString("lengthSeconds")?.toIntOrNull() }.getOrNull()
+        return v.copy(duration = seconds?.takeIf { it > 0 }?.let(::duration))
+    }
+
     /** Slicni snimci za [videoId] (prazno ako YouTube ne odgovori). */
     fun related(videoId: String): List<Related> {
         synchronized(cache) { cache[videoId]?.takeIf { System.currentTimeMillis() - it.time < CACHE_MS }?.let { return it.items } }
@@ -60,6 +77,36 @@ class YoutubeSource {
     }
 
     companion object {
+        internal fun duration(sec: Int): String =
+            if (sec >= 3600) "%d:%02d:%02d".format(java.util.Locale.US, sec / 3600, sec / 60 % 60, sec % 60) else "%d:%02d".format(java.util.Locale.US, sec / 60, sec % 60)
+
+        private fun find(o: Any?, key: String): JSONObject? = when (o) {
+            is JSONObject -> o.optJSONObject(key) ?: o.keys().asSequence().firstNotNullOfOrNull { find(o.opt(it), key) }
+            is JSONArray -> (0 until o.length()).firstNotNullOfOrNull { find(o.opt(it), key) }
+            else -> null
+        }
+
+        private fun plain(t: JSONObject?): String? = (t?.optString("simpleText")?.ifBlank { null }
+            ?: t?.optJSONArray("runs")?.let { r -> (0 until r.length()).joinToString("") { r.getJSONObject(it).optString("text") } })?.trim()?.ifBlank { null }
+
+        internal fun parseVideo(id: String, json: JSONObject): Video {
+            val main = find(json, "videoPrimaryInfoRenderer")
+            val second = find(json, "videoSecondaryInfoRenderer")
+            val owner = second?.optJSONObject("owner")?.optJSONObject("videoOwnerRenderer")
+            return Video(
+                id = id,
+                channel = plain(owner?.optJSONObject("title")),
+                subscribers = plain(owner?.optJSONObject("subscriberCountText")),
+                views = plain(main?.optJSONObject("viewCount")?.optJSONObject("videoViewCountRenderer")?.optJSONObject("viewCount")),
+                date = plain(main?.optJSONObject("dateText")),
+                ago = plain(main?.optJSONObject("relativeDateText")),
+                // Bez broja na dugmetu pise samo "Svidja mi se".
+                likes = find(find(main, "likeButtonViewModel"), "buttonViewModel")?.optString("title")?.takeIf { t -> t.any(Char::isDigit) },
+                description = second?.optJSONObject("attributedDescription")?.optString("content")
+                    ?.take(700)?.replace(Regex("\\s*\\n+\\s*"), "  ")?.trim()?.ifBlank { null },
+            )
+        }
+
         internal fun parseSearch(o: Any?): List<Related> {
             val out = ArrayList<Related>()
             fun text(t: JSONObject?) = t?.optString("simpleText")?.ifBlank { null }

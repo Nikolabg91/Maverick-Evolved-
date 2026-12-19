@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0-alpha2
+- Launcher settings: one press makes Maverick the main launcher (home screen, Home button, stock launcher off); clear on/off rows instead of separate steps.
+- Tube: the info panel shows the channel and its subscribers, views, likes, length, date and description.
+- The dock moves the screen only by its own width and no longer shows app names.
+- The stock launcher can be turned off on Google TV systems where the setup app is disabled.
+
 ## 1.0.0-alpha1
 First test version of Maverick Evolved.
 - No home screen: Live TV, Films, Series and Tube open directly.

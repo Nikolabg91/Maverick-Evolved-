@@ -141,6 +141,7 @@ class MainActivity : ComponentActivity() {
             val musicSourcePicker by vm.musicSourcePicker.collectAsStateWithLifecycle()
             val searching by vm.searching.collectAsStateWithLifecycle()
             val searchKind by vm.searchKind.collectAsStateWithLifecycle()
+            val videos by vm.videos.collectAsStateWithLifecycle()
             val details by vm.details.collectAsStateWithLifecycle()
             val searchGo by vm.searchGo.collectAsStateWithLifecycle()
             val musicJump by vm.musicJump.collectAsStateWithLifecycle()
@@ -174,7 +175,7 @@ class MainActivity : ComponentActivity() {
                     loadDetails = vm::loadDetails,
                     updateSettings = vm::updateSettings,
                     chooseDefaultLauncher = { vm.makeDefault(strings.done, strings.setup) { requestHomeRole(strings.done, strings.setup) } },
-                    openAccessibilitySettings = { start(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
+                    setHomeService = { on -> vm.setHomeService(on, strings.done, strings.setup) },
                     openHomeApp = ::openHomeApp,
                     requestTvPermission = { permissionRequest.launch(arrayOf(TvProviderSource.PERMISSION)) },
                     requestImagePermission = {
@@ -269,6 +270,7 @@ class MainActivity : ComponentActivity() {
                             searching = searching,
                             searchKind = searchKind,
                             details = details,
+                            videos = videos,
                             searchGo = searchGo,
                             musicJump = musicJump,
                             systemAction = systemAction,

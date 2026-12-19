@@ -88,74 +88,52 @@ private fun AppIcon(icon: ImageBitmap) {
     Image(icon, null, contentScale = ContentScale.Fit, modifier = Modifier.size(28.dp))
 }
 
-/** OPSTE: launcher (koraci rucno: ADB, podrazumevani, sistemski, servisi drugih launchera, vracanje), Home dugme, optimizacija. */
+/** OPSTE: launcher (sve jednim pritiskom, pa pojedinacni prekidaci, vracanje), zvuk, optimizacija. */
 @Composable
 fun GeneralSettingsScreen(state: LauncherUiState, actions: LauncherActions, focusEnabled: Boolean) {
     val s = LocalStrings.current
     val set = state.settings
     val sys = state.system
     val action = state.systemAction
+    val e = s.evo
+    val mainReady = sys.isDefaultLauncher && sys.accessibilityEnabled
     val sections = listOf(
-        SettingsSection("launcher", s.secLauncher, if (sys.isDefaultLauncher) s.defaultLauncherYes else s.makeDefaultHint, Icons.Filled.Home) {
+        SettingsSection("launcher", s.secLauncher, if (mainReady) e.mainReady else s.setup.promptTitle, Icons.Filled.Home) {
             // Prodajni rezim / zabranjen debug: objasni zasto koraci mozda ne rade.
             if (sys.demoMode) item { StatusText(false, s.setup.demoMode) }
             if (sys.debugBlocked) item { StatusText(false, s.setup.debugBlocked) }
             item {
-                ActionRow(s.adbTitle, s.adbDesc) {
-                    StatusText(sys.adbAvailable == true, when (sys.adbAvailable) { true -> s.adbOk; false -> s.adbNo; null -> s.adbUnknown })
-                    Choice(s.check, false, focusEnabled) { actions.checkAdb() }
-                }
+                val desc = if (sys.isDefaultLauncher) e.mainDesc else e.mainOther(sys.currentHomeLabel ?: s.revertUnknown)
+                StepRow(if (mainReady) e.mainLauncher else s.defaultLauncher, desc, if (mainReady) e.mainReady else e.mainSet, focusEnabled, ok = mainReady) { actions.chooseDefaultLauncher() }
             }
             item {
-                ActionRow(s.defaultLauncher, if (sys.isDefaultLauncher) s.defaultLauncherYes else s.makeDefaultHint) {
-                    StatusText(sys.isDefaultLauncher, if (sys.isDefaultLauncher) s.on else s.off)
-                    if (!sys.isDefaultLauncher) Choice(s.change, false, focusEnabled) { actions.chooseDefaultLauncher() }
-                }
+                SwitchRow(e.homeKey, e.homeKeyDesc, sys.accessibilityEnabled && set.overrideHome, focusEnabled) { actions.setHomeService(it) }
             }
+            if (sys.stockLaunchers.isNotEmpty()) item {
+                val free = sys.stockLaunchers.filter { !it.guarded }
+                if (free.isEmpty()) StepRow(e.stockOff, e.stockKept, s.stockActive, focusEnabled) {}
+                else SwitchRow(e.stockOff, e.stockOffDesc, free.none { it.enabled }, focusEnabled) { actions.setStockLauncher(!it) }
+            }
+            if (sys.otherLauncherServices.isNotEmpty()) item {
+                StepRow(s.otherServices, sys.otherLauncherServices.joinToString(", "), s.disable, focusEnabled, ok = false) { actions.disableOtherLauncherServices() }
+            }
+            item { GroupTitle(e.others) }
             item {
-                ActionRow(s.stockLauncher, s.stockLauncherDesc) {
-                    // stanje pa dugmad (kao ostali redovi), da dugmad ne "lebde" iznad naslova
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (sys.stockLaunchers.isEmpty()) Hint(s.stockNone)
-                        sys.stockLaunchers.forEach { st ->
-                            StatusText(st.enabled, "${st.label}: ${if (st.enabled) s.stockActive else s.stockDisabled}")
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Choice(s.stockStart, false, focusEnabled) { actions.setStockLauncher(true) }
-                            Choice(s.stockRemove, false, focusEnabled) { actions.setStockLauncher(false) }
-                        }
+                val text = when (sys.adbAvailable) { true -> s.adbOk; false -> s.adbNo; null -> s.check }
+                StepRow(e.connection, if (sys.adbAvailable == false) s.adbDesc else e.connectionDesc, text, focusEnabled, ok = sys.adbAvailable) { actions.checkAdb() }
+            }
+            sys.launchers.forEach { home ->
+                item(key = "home-${home.packageName}") { StepRow(e.openOther(home.label), null, s.open, focusEnabled) { actions.openHomeApp(home) } }
+            }
+            sys.previousHomeLabel?.let { name ->
+                item {
+                    var sure by remember { mutableStateOf(false) }
+                    LaunchedEffect(sure) { if (sure) { kotlinx.coroutines.delay(5000); sure = false } }
+                    StepRow(e.back, e.revertDesc(name), if (sure) e.confirm else s.revert, focusEnabled, ok = if (sure) false else null) {
+                        if (sure) { sure = false; actions.revertLauncher() } else sure = true
                     }
                 }
             }
-            item {
-                val others = sys.otherLauncherServices
-                ActionRow(s.otherServices, s.otherServicesDesc) {
-                    StatusText(others.isEmpty(), if (others.isEmpty()) s.otherServicesNone else others.joinToString(", "))
-                    if (others.isNotEmpty()) Choice(s.disable, false, focusEnabled) { actions.disableOtherLauncherServices() }
-                }
-            }
-            item {
-                ActionRow(s.revert, s.revertDesc(sys.previousHomeLabel ?: s.revertUnknown)) {
-                    Choice(s.revert, false, focusEnabled) { actions.revertLauncher() }
-                }
-            }
-            if (sys.launchers.isNotEmpty()) item {
-                ActionRow(s.switchLauncher, s.switchLauncherDesc) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        sys.launchers.forEach { home -> Choice(home.label, false, focusEnabled) { actions.openHomeApp(home) } }
-                    }
-                }
-            }
-        },
-        SettingsSection("home", s.secHomeButton, if (sys.accessibilityEnabled) s.enabled else s.disabled, Icons.Filled.TouchApp) {
-            item {
-                ActionRow(s.accessibility, s.accessibilityDesc) {
-                    StatusText(sys.accessibilityEnabled, if (sys.accessibilityEnabled) s.enabled else s.disabled)
-                    Choice(s.open, false, focusEnabled) { actions.openAccessibilitySettings() }
-                }
-            }
-            item { SwitchRow(s.homeOverride, s.homeOverrideDesc, set.overrideHome, focusEnabled) { v -> actions.updateSettings { it.copy(overrideHome = v) } } }
-            item { SwitchRow(s.skipStock, s.skipStockDesc, set.skipStockLauncher, focusEnabled) { v -> actions.updateSettings { it.copy(skipStockLauncher = v) } } }
         },
         SettingsSection("sound", s.snd.secSound, audioSummary(state, s), Icons.Filled.VolumeUp) {
             val audio = state.audio

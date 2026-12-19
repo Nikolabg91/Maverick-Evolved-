@@ -6,7 +6,7 @@ An Android TV launcher without a home screen: it opens straight on content. Live
 
 Based on [Maverick System](https://github.com/Nikolabg91/Maverick-System). Kotlin and Jetpack Compose for TV. Interface in Serbian (Latin) and English.
 
-**Status: 1.0.0-alpha1.** Early test version.
+**Status: 1.0.0-alpha2.** Early test version.
 
 ![Films](screenshots/03_filmovi.png)
 
@@ -16,7 +16,7 @@ Based on [Maverick System](https://github.com/Nikolabg91/Maverick-System). Kotli
 |---|---|
 | **Live TV** | What is on now, recently watched, channels with logos, live sport, films on TV. OK opens that channel in the TV app. |
 | **Films / Series** | Catalogue with a second bar per service: Netflix, Prime Video, Apple TV, Paramount+, Hulu, HBO Max, Disney+, Peacock. OK opens a glass window with your Stremio add-ons that have links for that title, then the links. |
-| **Tube** | YouTube videos, played in SmartTube or another YouTube app you choose. |
+| **Tube** | YouTube videos with channel, views, likes, date, length and description, played in SmartTube or another YouTube app you choose. |
 | **Search** | Choose Films, Series or Tube first; only that is searched. |
 | **Dock** | On the left edge: press Left from the first card, or Home / Menu. The screen moves aside for it. |
 | **Settings** | The gear left of the clock. |
@@ -37,6 +37,10 @@ Titles, people and pictures in the screenshots are made up.
 3. Install it and, when the TV asks, allow debugging for Maverick ("Always allow").
 
 ADB is used only by the TV talking to itself (127.0.0.1).
+
+Then open **Settings → General → Launcher** and press **Set up**: Maverick becomes the home screen, guards the Home button (accessibility service) and turns the stock launcher off. Nothing is deleted, and the same page brings the previous launcher back.
+
+![Launcher settings](screenshots/09b_podesavanja_launcher.png)
 
 ## Stremio account
 

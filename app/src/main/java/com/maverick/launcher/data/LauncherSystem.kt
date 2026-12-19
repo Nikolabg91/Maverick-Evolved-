@@ -20,6 +20,8 @@ data class SystemState(
     val stockLaunchers: List<StockLauncher> = emptyList(),
     /** Ime launchera koji je bio podrazumevani pre Mavericka. */
     val previousHomeLabel: String? = null,
+    /** Ime trenutnog podrazumevanog launchera. */
+    val currentHomeLabel: String? = null,
     /** null = nije provereno, true = radi, false = nije dostupan. */
     val adbAvailable: Boolean? = null,
     /** Imena drugih launchera ciji je servis pristupacnosti ukljucen (oni ih vracaju na ekran). */
@@ -53,8 +55,9 @@ object LauncherSystem {
         launchers = launchers(context),
         tvPermission = tvPermission,
         stockLaunchers = stockLaunchers(context),
-        previousHomeLabel = previousHome?.let { label(context, it) },
+        previousHomeLabel = restorableHome(context, previousHome)?.let { label(context, it) },
         adbAvailable = adbAvailable,
+        currentHomeLabel = defaultHome(context)?.let { label(context, it) },
         otherLauncherServices = otherLauncherServices(context).map { label(context, it) },
         demoMode = isDemoMode(context),
         debugBlocked = isDebugBlocked(context),
@@ -103,13 +106,13 @@ object LauncherSystem {
     /**
      * Google TV: when LauncherX is disabled, SetupWraith's RecoveryActivity takes Home, fails to re-enable
      * LauncherX ("HomeActivity not found") and is restarted ~20x a second -> black screen, CPU at 100%.
-     * So LauncherX stays enabled there; Maverick wins Home through the HOME role anyway.
+     * (A disabled SetupWraith can't do that.) So LauncherX stays enabled there; Maverick wins Home through the HOME role anyway.
      */
     private const val SETUP_WRAITH = "com.google.android.tungsten.setupwraith"
 
     fun stockLaunchers(context: Context): List<StockLauncher> {
         val pm = context.packageManager
-        val wraith = runCatching { pm.getApplicationInfo(SETUP_WRAITH, PackageManager.MATCH_DISABLED_COMPONENTS) }.isSuccess
+        val wraith = runCatching { pm.getApplicationInfo(SETUP_WRAITH, 0).enabled }.getOrDefault(false)
         return STOCK_LAUNCHERS.mapNotNull { pkg ->
             val info = runCatching { pm.getApplicationInfo(pkg, PackageManager.MATCH_DISABLED_COMPONENTS) }.getOrNull() ?: return@mapNotNull null
             val state = runCatching { pm.getApplicationEnabledSetting(pkg) }.getOrDefault(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT)
@@ -120,6 +123,11 @@ object LauncherSystem {
             }
             StockLauncher(pkg, info.loadLabel(pm).toString(), enabled, guarded = wraith && pkg == STOCK_LAUNCHERS.first())
         }
+    }
+
+    /** Launcher na koji se vraca: zapamceni ako jos postoji, inace prvi fabricki. */
+    fun restorableHome(context: Context, saved: String?): String? = (listOfNotNull(saved) + STOCK_LAUNCHERS).firstOrNull { pkg ->
+        runCatching { context.packageManager.getApplicationInfo(pkg, PackageManager.MATCH_DISABLED_COMPONENTS) }.isSuccess
     }
 
     fun label(context: Context, pkg: String): String = runCatching {

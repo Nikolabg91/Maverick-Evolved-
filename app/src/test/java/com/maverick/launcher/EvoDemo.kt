@@ -90,7 +90,7 @@ object EvoDemo {
     )
 
     private fun video(art: String, t: String, ch: String, progress: Float? = null) =
-        title(art, t, "Education", 2025, Providers.YOUTUBE, ContentType.VIDEO, progress, ch).copy(genre = null, year = null)
+        title(art, t, "Education", 2025, Providers.YOUTUBE, ContentType.VIDEO, progress, ch).copy(id = "yt:$art", genre = null, year = null)
 
     fun tube() = MediaFeed(
         continueWatching = listOf(video("kozmos", "Kozmos: rađanje zvezda", "Svemir danas", 0.15f), video("vrh", "Planine iz vazduha", "Pogled drona", 0.62f), video("kuhinja", "Savršen hleb kod kuće", "Kuhinja 24", 0.4f), video("muzika", "Džez veče uživo", "Muzički kutak", 0.75f)),
@@ -114,6 +114,14 @@ object EvoDemo {
 
     fun logo(item: ContentItem): ImageBitmap? = item.logoUrl?.let { n ->
         cache.getOrPut("logo/$n") { java.io.File("src/main/assets/logos/$n").takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path)?.asImageBitmap() } }
+    }
+
+    fun videos() = tube().let { it.new + it.continueWatching }.associate {
+        val id = com.maverick.launcher.data.YoutubeSource.videoId(it) ?: it.id
+        id to com.maverick.launcher.data.YoutubeSource.Video(
+            id, it.subtitle, "248 hilj. pratilaca", "1.204.518 pregleda", "14. 11. 2026.", "pre mesec dana", "36 hilj.", "18:42",
+            "Šetnja kroz grad posle kiše, bez muzike i bez reči, samo zvuk ulice. Snimljeno u jednom kadru, od reke do starog trga.  00:00 Most  04:10 Kej  09:35 Stari trg  15:20 Pogled sa tvrđave. Novi snimak svakog petka.",
+        )
     }
 
     fun details() = mapOf("tt0" to com.maverick.launcher.data.CinemetaSource.Meta(

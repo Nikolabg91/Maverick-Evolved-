@@ -29,6 +29,8 @@ interface ContentRepository {
         flow { emit(search(query, settings, installed)) }
     /** Glumci, rezija, drzava... za info panel. */
     suspend fun details(item: ContentItem): CinemetaSource.Meta? = null
+    /** Pregledi, datum, kanal... YouTube snimka, za info panel. */
+    suspend fun video(id: String, language: Language): YoutubeSource.Video? = null
     suspend fun music(settings: LauncherSettings, installed: Map<String, String>): MusicFeed
     /** Pretraga muzike (sa telefona): sadrzaj muzickih aplikacija, radio stanice, "pusti u aplikaciji X". */
     suspend fun searchMusic(query: String, settings: LauncherSettings, installed: Map<String, String>): List<SearchResult> = emptyList()
@@ -215,6 +217,10 @@ class RealContentRepository(context: Context) : ContentRepository {
     }
 
     override suspend fun details(item: ContentItem): CinemetaSource.Meta? = item.imdbId?.let { cinemeta.details(item.type, it) }
+
+    override suspend fun video(id: String, language: Language): YoutubeSource.Video? = withContext(Dispatchers.IO) {
+        youtube.video(id, if (language == Language.SR) "sr-Latn" else "en")
+    }
 
     override fun searchFlow(kind: SearchKind, query: String, settings: LauncherSettings, installed: Map<String, String>): Flow<List<SearchResult>> = channelFlow {
         val q = query.trim()

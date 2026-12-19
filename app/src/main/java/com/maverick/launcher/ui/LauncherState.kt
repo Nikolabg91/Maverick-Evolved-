@@ -103,6 +103,8 @@ data class LauncherUiState(
     val searching: Boolean = false,
     val searchKind: com.maverick.launcher.data.SearchKind = com.maverick.launcher.data.SearchKind.MOVIES,
     /** Glumci, rezija... po IMDb id-u (info panel). */
+    /** YouTube snimci (id -> pregledi, datum, kanal, opis). */
+    val videos: Map<String, com.maverick.launcher.data.YoutubeSource.Video> = emptyMap(),
     val details: Map<String, com.maverick.launcher.data.CinemetaSource.Meta> = emptyMap(),
     /** Povecava se kad telefon posalje ENTER: fokus prelazi na rezultate. */
     val searchGo: Int = 0,
@@ -144,7 +146,7 @@ class LauncherActions(
     val loadDetails: (ContentItem) -> Unit = {},
     val updateSettings: ((LauncherSettings) -> LauncherSettings) -> Unit = {},
     val chooseDefaultLauncher: () -> Unit = {},
-    val openAccessibilitySettings: () -> Unit = {},
+    val setHomeService: (enabled: Boolean) -> Unit = {},
     val openHomeApp: (HomeApp) -> Unit = {},
     val requestTvPermission: () -> Unit = {},
     val requestImagePermission: () -> Unit = {},

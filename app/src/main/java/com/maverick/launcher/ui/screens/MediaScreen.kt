@@ -131,7 +131,7 @@ fun MediaScreen(state: LauncherUiState, actions: LauncherActions, focusEnabled: 
     LaunchedEffect(focusedId) { if (focusedId != null) { kotlinx.coroutines.delay(220); heroId = focusedId } }
     val hero = all.firstOrNull { it.id == heroId } ?: all.firstOrNull()
 
-    LaunchedEffect(hero?.imdbId) { hero?.let(actions.loadDetails) }
+    LaunchedEffect(hero?.id) { hero?.let(actions.loadDetails) }
 
     Box(Modifier.fillMaxSize()) {
         HeroArt(hero)
@@ -285,6 +285,7 @@ private fun HeroPanel(item: ContentItem?, state: LauncherUiState, modifier: Modi
     val live = item.channelId != null
     val title = item.type == ContentType.MOVIE || item.type == ContentType.SERIES
     val info = item.imdbId?.let { state.details[it] }
+    val video = if (item.type == ContentType.VIDEO) remember(item.id) { com.maverick.launcher.data.YoutubeSource.videoId(item) }?.let { state.videos[it] } else null
     val shape = RoundedCornerShape(20.dp)
     Column(
         modifier
@@ -301,7 +302,13 @@ private fun HeroPanel(item: ContentItem?, state: LauncherUiState, modifier: Modi
                 modifier = Modifier.padding(start = if (badge != null && badge.badge.isNotEmpty()) 10.dp else 0.dp),
             )
         }
-        Text(item.title, Modifier.padding(top = 6.dp), color = Color.White, fontSize = 23.sp, lineHeight = 27.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val clip = item.type == ContentType.VIDEO
+        Text(item.title, Modifier.padding(top = 6.dp), color = Color.White, fontSize = if (clip) 18.sp else 23.sp, lineHeight = if (clip) 22.sp else 27.sp, fontWeight = FontWeight.Bold, maxLines = if (clip) 2 else 1, overflow = TextOverflow.Ellipsis)
+        if (item.type == ContentType.VIDEO) {
+            VideoInfo(item, video, s, Modifier.weight(1f))
+            item.progress?.let { Progress(it, Modifier.padding(top = 6.dp)) }
+            return@Column
+        }
         val local = s.home != "Home"
         val genres = info?.genres?.take(3)?.joinToString(", ") { genreLabel(it, local) }?.ifBlank { null } ?: item.genre?.let { genreLabel(it, local) }
         val meta = listOfNotNull(
@@ -325,6 +332,25 @@ private fun HeroPanel(item: ContentItem?, state: LauncherUiState, modifier: Modi
             val on = if (live) item.channelId in state.favoriteChannels else state.myList.any { it.id == item.id }
             Text(s.evo.holdOk(on), Modifier.padding(top = 6.dp), color = if (on) Accents.Media else Color.White.copy(alpha = 0.45f), fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1)
         }
+    }
+}
+
+/** YouTube snimak: kanal i pratioci, pregledi, datum, trajanje, lajkovi, pa opis koliko stane. */
+@Composable
+private fun VideoInfo(item: ContentItem, v: com.maverick.launcher.data.YoutubeSource.Video?, s: com.maverick.launcher.ui.i18n.Strings, modifier: Modifier) = Column(modifier) {
+    val small = Modifier.padding(top = 4.dp)
+    (v?.channel ?: item.subtitle)?.let { name ->
+        Row(small, verticalAlignment = Alignment.CenterVertically) {
+            Text(name, Modifier.weight(1f, fill = false), color = Color.White, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            v?.subscribers?.let { Text("  •  $it", color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp, maxLines = 1) }
+        }
+    }
+    val facts = listOfNotNull(v?.views, v?.likes?.let(s.evo.likes), v?.duration ?: item.runtime)
+    if (facts.isNotEmpty()) Text(facts.joinToString("  •  "), small, color = Color.White.copy(alpha = 0.86f), fontSize = 12.sp, lineHeight = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val time = listOfNotNull(v?.date, v?.ago?.takeIf { it != v.date }, item.remainingMinutes?.let(s.remaining))
+    if (time.isNotEmpty()) Text(time.joinToString("  •  "), Modifier.padding(top = 2.dp), color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp, lineHeight = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    (v?.description ?: item.description)?.let {
+        Text(it, Modifier.padding(top = 6.dp).weight(1f, fill = false), color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp, lineHeight = 16.sp, maxLines = 5, overflow = TextOverflow.Ellipsis)
     }
 }
 

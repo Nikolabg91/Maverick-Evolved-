@@ -153,11 +153,12 @@ fun LauncherApp(state: LauncherUiState, actions: LauncherActions) {
             .fillMaxSize()
             .launcherBackground(state.settings.gradient),
     ) {
-        // Otvoren dock gura ceo ekran udesno, dovoljno i za natpis stavke; stalno otvoren dock suzi ekran.
+        // Otvoren dock gura ceo ekran udesno, tacno za sirinu docka; stalno otvoren dock suzi ekran.
         val always = dockShown && mode == DockMode.ALWAYS
         val shift by androidx.compose.animation.core.animateFloatAsState(if (dockShown && !always) 1f else 0f, tween(320, easing = androidx.compose.animation.core.FastOutSlowInEasing), label = "dockShift")
+        val push = com.maverick.launcher.ui.components.dockWidth(state.dockSettings.size, navEntries.size + appEntries.size)
         // Iza staklenog prozora sadrzaj je zamucen (Android 12+; na starijim samo zatamnjen).
-        SharedTransitionLayout(Modifier.fillMaxSize().then(if (state.streamWindow != null) Modifier.blur(22.dp) else Modifier).padding(start = if (always) 96.dp else 0.dp).graphicsLayer { translationX = shift * DOCK_PUSH.toPx(); alpha = 1f - 0.35f * shift }) {
+        SharedTransitionLayout(Modifier.fillMaxSize().then(if (state.streamWindow != null) Modifier.blur(22.dp) else Modifier).padding(start = if (always) 96.dp else 0.dp).graphicsLayer { translationX = shift * push.toPx(); alpha = 1f - 0.35f * shift }) {
             CompositionLocalProvider(LocalSharedTransitionScope provides this) {
                 AnimatedContent(
                     targetState = state.screen,
@@ -267,6 +268,3 @@ fun LauncherApp(state: LauncherUiState, actions: LauncherActions) {
     }
     }
 }
-
-/** Koliko se ekran odmakne dok je dock otvoren: sirina docka + natpis izabrane stavke. */
-private val DOCK_PUSH = 200.dp

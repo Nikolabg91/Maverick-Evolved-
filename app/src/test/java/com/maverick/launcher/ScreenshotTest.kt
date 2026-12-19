@@ -88,7 +88,7 @@ class ScreenshotTest {
 
     // ---------- Novi ekrani (na srpskom, izmisljeni sadrzaj) ----------
 
-    private val evo by lazy { base.copy(settings = base.settings.copy(language = Language.SR), weather = Weather(temperature = 8, code = 3, city = ""), profiles = emptyList(), details = EvoDemo.details()) }
+    private val evo by lazy { base.copy(settings = base.settings.copy(language = Language.SR), weather = Weather(temperature = 8, code = 3, city = ""), profiles = emptyList(), details = EvoDemo.details(), videos = EvoDemo.videos()) }
     private fun evoShot(state: LauncherUiState) = shot(state, Language.SR)
 
     @Test fun evoLive() = evoShot(evo.copy(mediaTab = MediaTab.LIVE, mediaFeed = EvoDemo.live(), favoriteChannels = setOf("k1")))
@@ -102,6 +102,10 @@ class ScreenshotTest {
     @Test fun evoLinksMovie() = evoShot(evo.copy(mediaTab = MediaTab.MOVIES, mediaFeed = EvoDemo.movies(), streamWindow = EvoDemo.movieWindow()))
     @Test fun evoLinksSeries() = evoShot(evo.copy(mediaTab = MediaTab.SERIES, mediaFeed = EvoDemo.series(), streamWindow = EvoDemo.seriesWindow()))
     @Test fun evoTvProfile() = evoShot(evo.copy(screen = Screen.SET_APPS, tvProfiles = listOf("Porodični", "Profil 1", "Profil 2"), stremioAddons = 3, settings = evo.settings.copy(tvProfile = "Profil 1")))
+    @Test fun evoSettingsLauncher() = evoShot(evo.copy(screen = Screen.SET_GENERAL, settings = evo.settings.copy(overrideHome = true), system = SystemState(
+        isDefaultLauncher = true, accessibilityEnabled = true, adbAvailable = true, loaded = true, previousHomeLabel = "Google TV",
+        stockLaunchers = listOf(StockLauncher("demo.stock", "Google TV", false)),
+    )))
     @Test fun evoDockNeon() = evoShot(evo.copy(mediaTab = MediaTab.MOVIES, mediaFeed = EvoDemo.movies(), dockVisible = true, settings = evo.settings.copy(homeLayout = com.maverick.launcher.data.HomeLayout.NEON, gradient = GradientPreset.CYBER)))
 
     private val base by lazy {

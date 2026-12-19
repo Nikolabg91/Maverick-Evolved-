@@ -134,6 +134,17 @@ class EvoDataTest {
     }
 
     /** Pravi vodic sa diska (GUIDE=/putanja.xml.gz); bez promenljive se preskace. */
+    @Test fun youtubeVideoDetails() {
+        val json = JSONObject("""{"a":[{"videoPrimaryInfoRenderer":{"viewCount":{"videoViewCountRenderer":{"viewCount":{"simpleText":"1.234 pregleda"}}},
+            "dateText":{"simpleText":"10. 11. 2024."},"relativeDateText":{"simpleText":"pre 2 godine"},
+            "x":{"likeButtonViewModel":{"b":{"buttonViewModel":{"title":"Sviđa mi se"}}}}}},
+            {"videoSecondaryInfoRenderer":{"owner":{"videoOwnerRenderer":{"title":{"runs":[{"text":"Kanal"}]},"subscriberCountText":{"simpleText":"5 pratilaca"}}},
+            "attributedDescription":{"content":"Prvi red\n\nDrugi red"}}}]}""")
+        assertEquals(YoutubeSource.Video("id", "Kanal", "5 pratilaca", "1.234 pregleda", "10. 11. 2024.", "pre 2 godine", null, null, "Prvi red  Drugi red"), YoutubeSource.parseVideo("id", json))
+        assertEquals("1:02:05", YoutubeSource.duration(3725)); assertEquals("10:35", YoutubeSource.duration(635))
+        if (System.getenv("LIVE") != null) println("LIVE video " + YoutubeSource().video("aqz-KE-bpKQ", "sr-Latn"))
+    }
+
     @Test fun realGuide() {
         val path = System.getenv("GUIDE") ?: return
         val now = System.currentTimeMillis()

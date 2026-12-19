@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -43,8 +42,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -80,6 +77,12 @@ private val DOCK_MAX_HEIGHT = 508.dp
 private const val DOCK_WOBBLE_SECONDS = 1.3f
 private const val DOCK_WOBBLE_AMPLITUDE = 0.14f
 
+private fun dockBubble(size: DockSize, count: Int) =
+    minOf(size.bubble.dp, (DOCK_MAX_HEIGHT / (count.coerceAtLeast(1) * 1.22f + 0.7f))).coerceAtLeast(42.dp)
+
+/** Sirina docka: toliko se ekran pomeri udesno dok je otvoren. */
+fun dockWidth(size: DockSize, count: Int) = dockBubble(size, count) * 1.4f
+
 /**
  * Dock uz levu ivicu ekrana (uspravan). Pri otvaranju se "naduva" kao balon: krene od malog kruga,
  * elasticno se razvuce u pilulu (sa prebacajem) i ivica mu se smiri posle talasanja.
@@ -114,8 +117,6 @@ fun Dock(
     val wobbleTime = remember { mutableFloatStateOf(0f) }
     val wobbleAmp = remember { mutableFloatStateOf(0f) }
     var rendered by remember { mutableStateOf(inspection && visible) }
-    var focusedLabel by remember { mutableStateOf(if (inspection) (appEntries + navEntries).firstOrNull()?.label.orEmpty() else "") }
-    var focusedKey by remember { mutableStateOf((appEntries + navEntries).firstOrNull()?.key) }
     val geometry = remember { BlobGeometry(seed = 7, irregularity = 0f) }
     val outline = remember { OutlineBuilder(120) }
     val allEntries = appEntries + navEntries
@@ -125,8 +126,7 @@ fun Dock(
     val firstItem = allEntries.firstOrNull()?.let { requesters[it.key] } ?: remember { FocusRequester() }
     val organic = LocalSurfaceStyle.current == com.maverick.launcher.data.HomeLayout.BUBBLES
     // Sa mnogo stavki mehurici se smanje da ceo dock stane na ekran (najmanje 42dp, posle toga se lista pomera).
-    val count = (navEntries.size + appEntries.size).coerceAtLeast(1)
-    val bubble = minOf(dockSize.bubble.dp, (DOCK_MAX_HEIGHT / (count * 1.22f + 0.7f))).coerceAtLeast(42.dp)
+    val bubble = dockBubble(dockSize, navEntries.size + appEntries.size)
 
     LaunchedEffect(visible, animated) {
         if (visible && inflate.value >= 1f && rendered) return@LaunchedEffect
@@ -181,15 +181,12 @@ fun Dock(
     }
 
     val shape = remember { NeonPaths() }
-    var centerY by remember { mutableFloatStateOf(0f) }
-    var boxTop by remember { mutableFloatStateOf(0f) }
     val gap = bubble * 0.22f
     val scroll = androidx.compose.foundation.rememberScrollState()
     val shownAlpha = { ((progress() - 0.55f) / 0.45f).coerceIn(0f, 1f) }
     Row(modifier = modifier, verticalAlignment = Alignment.Top) {
         Box(
             Modifier
-                .onGloballyPositioned { boxTop = it.positionInRoot().y }
                 .drawBehind {
                     val p = progress()
                     if (p <= 0.001f) return@drawBehind
@@ -249,11 +246,9 @@ fun Dock(
                             enabled = visible && (interactive || moving),
                             bubble = bubble,
                             modifier = Modifier
-                                .onGloballyPositioned { if (focusedKey == entry.key) centerY = it.positionInRoot().y + it.size.height / 2f }
                                 .focusRequester(requesters.getValue(entry.key)),
                             neon = neon,
                             previewHighlight = highlight,
-                            onFocused = { focusedLabel = entry.label; focusedKey = entry.key },
                         )
                         if (moving) {
                             Icon(Icons.Filled.KeyboardArrowUp, null, tint = Color.White, modifier = Modifier.align(Alignment.TopCenter).offset(y = -bubble * 0.3f).size(bubble * 0.36f))
@@ -270,22 +265,6 @@ fun Dock(
                 navEntries.forEachIndexed { i, entry -> key(entry.key) { item(entry, 100 + i * 7, i == 0 && appEntries.isEmpty() && grabFocus, false) } }
             }
         }
-        // Naziv pored stavke u fokusu.
-        if (focusedLabel.isNotEmpty() && (visible || inspection)) Text(
-            text = focusedLabel,
-            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp),
-            color = Color.White,
-            maxLines = 1,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-            modifier = Modifier
-                .widthIn(max = 150.dp)
-                .offset { androidx.compose.ui.unit.IntOffset(0, (centerY - boxTop - 16.dp.toPx()).toInt()) }
-                .graphicsLayer { alpha = shownAlpha() }
-                .padding(start = 14.dp)
-                .background(Color(0xE616100A), CircleShape)
-                .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape)
-                .padding(horizontal = 14.dp, vertical = 7.dp),
-        )
     }
 }
 
@@ -294,7 +273,6 @@ private fun DockItem(
     entry: DockEntry,
     seed: Int,
     enabled: Boolean,
-    onFocused: () -> Unit,
     bubble: androidx.compose.ui.unit.Dp,
     modifier: Modifier = Modifier,
     previewHighlight: Boolean = false,
@@ -310,7 +288,6 @@ private fun DockItem(
         focusedScale = if (neon) 1.1f else 1.18f,
         neonRing = neon,
         neonColor = neonColor,
-        onFocused = onFocused,
         previewHighlight = previewHighlight,
         onLongClick = entry.onLongClick,
         wobble = 0.45f,

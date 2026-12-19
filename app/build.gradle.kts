@@ -14,8 +14,8 @@ android {
         applicationId = "com.maverick.evolved"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0-alpha1"
+        versionCode = 2
+        versionName = "1.0.0-alpha2"
         // -PtestInstall: APK koji se ne prijavljuje kao launcher, za probu pored starog Mavericka
         // (njegov servis za Home dugme bi svaki drugi launcher odmah sklonio sa ekrana).
         manifestPlaceholders["homeCategory"] =
