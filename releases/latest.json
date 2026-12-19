@@ -1,20 +1,20 @@
 {
   "launcher": {
-    "versionCode": 6,
-    "versionName": "1.0.0-alpha6",
-    "apk": "Maverick-Evolved-1.0.0-alpha6.apk",
+    "versionCode": 7,
+    "versionName": "1.0",
+    "apk": "Maverick-Evolved-v1.0.apk",
     "notes": {
-      "sr": "QR kod za telefon je uvek u Podešavanjima. Podrška za filtere servisa na daljinskom.",
-      "en": "The phone QR code is always in Settings. Support for service filters on the remote."
+      "sr": "Prvo izdanje.",
+      "en": "First release."
     }
   },
   "remote": {
-    "versionCode": 3,
-    "versionName": "1.0.0-alpha3",
-    "apk": "mEvolved-1.0.0-alpha3.apk",
+    "versionCode": 4,
+    "versionName": "1.0",
+    "apk": "mEvolved-v1.0.apk",
     "notes": {
-      "sr": "Filmovi i Serije: filteri sa logoima servisa.",
-      "en": "Movies and Series: filters with service logos."
+      "sr": "Prvo izdanje.",
+      "en": "First release."
     }
   }
 }

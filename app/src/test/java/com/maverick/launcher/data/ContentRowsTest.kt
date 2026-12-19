@@ -25,4 +25,9 @@ class ContentRowsTest {
     fun noRows() {
         assertEquals(emptyList<Map<String, String?>>(), LocalAdb.parseContentRows("No result found."))
     }
+
+    @org.junit.Test
+    fun catalogTextWithoutHtmlMarks() {
+        org.junit.Assert.assertEquals("Ana' Doe & Co", plainText("Ana&apos; Doe &amp; Co"))
+    }
 }

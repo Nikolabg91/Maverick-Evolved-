@@ -80,7 +80,7 @@ class CinemetaSource {
                 Meta(
                     imdbId = id,
                     type = type,
-                    name = m.optString("name"),
+                    name = plainText(m.optString("name")),
                     year = Regex("\\d{4}").find(m.optString("releaseInfo").ifBlank { m.optString("year") })?.value?.toIntOrNull(),
                     poster = m.optString("poster").ifBlank { null },
                     background = m.optString("background").ifBlank { null },
@@ -97,9 +97,9 @@ class CinemetaSource {
             }
 
     private fun JSONObject.list(key: String): List<String> =
-        optJSONArray(key)?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it.isNotBlank() && it != "null" } }.orEmpty()
+        optJSONArray(key)?.let { a -> (0 until a.length()).map { plainText(a.optString(it)) }.filter { it.isNotBlank() && it != "null" } }.orEmpty()
 
-    private fun JSONObject.text(key: String): String? = if (isNull(key)) null else optString(key).ifBlank { null }
+    private fun JSONObject.text(key: String): String? = if (isNull(key)) null else plainText(optString(key)).ifBlank { null }
 
     private companion object {
         const val BASE = "https://v3-cinemeta.strem.io"
@@ -108,3 +108,7 @@ class CinemetaSource {
         const val CACHE_MS = 30 * 60_000L
     }
 }
+
+/** Katalog ponekad salje HTML oznake u tekstu ("Sava&apos; Jeffries"). */
+internal fun plainText(s: String): String = if ('&' !in s) s else
+    s.replace("&quot;", "\"").replace("&apos;", "'").replace("&#39;", "'").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")

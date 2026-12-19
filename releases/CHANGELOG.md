@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0 (launcher and mEvolved)
+- First release of both apps.
+- Names with an apostrophe are shown correctly in the info panel.
+
 ## mEvolved 1.0.0-alpha3 and launcher 1.0.0-alpha6
 - Remote: Movies and Series show filters with service logos; the phone and the TV follow each other.
 - Launcher: the QR code for the phone is always available in Settings.
