@@ -409,7 +409,7 @@ class MainActivity : ComponentActivity() {
             if (want == null || !viewModel.tvProfiles.cold(app.packageName)) { start(app.launchIntent); return@launch }
             curtain.show(this@MainActivity, tvItem(app.label, app.packageName), texts.openingChannel, 3_000, hold = true)
             start(app.launchIntent)
-            try { viewModel.tvProfiles.enter(app.packageName, want) { curtain.hide() } } finally { curtain.hide() }
+            try { viewModel.tvProfiles.enter(app.packageName, want, cold = true, onAsk = { curtain.hide() }) } finally { curtain.hide() }
         }
     }
 
@@ -480,14 +480,18 @@ class MainActivity : ComponentActivity() {
             tvJob = lifecycleScope.launch {
                 val curtain = com.maverick.launcher.service.Curtain
                 val profiles = viewModel.tvHasProfiles(pkg)
-                curtain.show(this@MainActivity, item, texts.openingChannel, 20_000, hold = profiles && viewModel.tvProfiles.cold(pkg))
+                val cold = profiles && viewModel.tvProfiles.cold(pkg)
+                curtain.show(this@MainActivity, item, texts.openingChannel, 20_000, hold = profiles)
                 val intent = viewModel.live.channelIntent(item, pkg)
-                if (intent != null && tryStart(intent)) {
+                val home = if (profiles && !cold) packageManager.getLeanbackLaunchIntentForPackage(pkg) else null
+                if (intent != null && tryStart(home ?: intent)) {
                     viewModel.channelWatched(item)
-                    if (profiles) {
-                        val r = viewModel.tvProfiles.enter(pkg, viewModel.settings.value.tvProfile) { curtain.hide() }
-                        // Aplikacija je krenula od profila / menija i zaboravila kanal: posalji ga ponovo.
-                        if (r == com.maverick.launcher.data.TvProfiles.Result.MENU) viewModel.tvProfiles.openFromMenu(pkg) { tryStart(intent) }
+                    if (home != null) {
+                        viewModel.tvProfiles.switchChannel(pkg, viewModel.settings.value.tvProfile, onAsk = { curtain.hide() }) { tryStart(intent) }
+                        curtain.hold = false
+                    } else if (profiles) {
+                        // Ako aplikacija krene od profila / menija, zaboravila je kanal: salje se ponovo.
+                        viewModel.tvProfiles.enter(pkg, viewModel.settings.value.tvProfile, cold, onAsk = { curtain.hide() }) { tryStart(intent) }
                         curtain.hold = false
                     }
                     return@launch

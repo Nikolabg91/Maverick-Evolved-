@@ -1,11 +1,11 @@
 {
   "launcher": {
-    "versionCode": 3,
-    "versionName": "1.0.0-alpha3",
-    "apk": "Maverick-Evolved-1.0.0-alpha3.apk",
+    "versionCode": 4,
+    "versionName": "1.0.0-alpha4",
+    "apk": "Maverick-Evolved-1.0.0-alpha4.apk",
     "notes": {
-      "sr": "Nova podešavanja: samo opcije koje postoje, teme Mehurići i Neon, sređen sat. Glatkije listanje.",
-      "en": "New settings with only the options that exist, Bubbles and Neon themes, tidied clock. Smoother scrolling."
+      "sr": "Kanali i filmovi se otvaraju brže, i posle optimizacije. Meni na sredini, manji logo, veća bela slova na kartici.",
+      "en": "Channels and films open faster, also after Optimize. Centred menu, smaller logo, larger white text on the info card."
     }
   }
 }

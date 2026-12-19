@@ -149,6 +149,8 @@ fun MediaScreen(state: LauncherUiState, actions: LauncherActions, focusEnabled: 
                     }
                 },
             ) {
+                // Meni je tacno na sredini ekrana (kao i traka servisa ispod): pretraga desno ima jednak prazan prostor levo.
+                Spacer(Modifier.width(52.dp))
                 GlassTabs(
                     labels = listOf(evo.tabLive, strings.tabMovies, strings.tabSeries, strings.tabYoutube),
                     selected = tab.ordinal,
@@ -196,7 +198,7 @@ fun MediaScreen(state: LauncherUiState, actions: LauncherActions, focusEnabled: 
             val topMenu = if (withServices) serviceFocus else tabsFocus
             HeroPanel(
                 item = hero, state = state,
-                modifier = Modifier.padding(start = EDGE, top = if (withServices) 8.dp else 16.dp).height(if (withServices) 206.dp else 212.dp),
+                modifier = Modifier.padding(start = EDGE, top = if (withServices) 8.dp else 16.dp).height(if (withServices) 212.dp else 218.dp),
             )
             Spacer(Modifier.height(8.dp))
             val density = LocalDensity.current
@@ -321,16 +323,16 @@ private fun HeroPanel(item: ContentItem?, state: LauncherUiState, modifier: Modi
     val shape = RoundedCornerShape(20.dp)
     Column(
         modifier
-            .width(470.dp)
-            .background(Brush.linearGradient(listOf(Color(0xB32A2018), Color(0x99140F0A))), shape)
+            .width(520.dp)
+            .background(Brush.linearGradient(listOf(Color(0xCC2A2018), Color(0xB3140F0A))), shape)
             .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.30f), Color.White.copy(alpha = 0.06f))), shape)
-            .padding(horizontal = 18.dp, vertical = 14.dp),
+            .padding(horizontal = 18.dp, vertical = 12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             val badge = item.origin.takeIf { it.badge.isNotEmpty() } ?: item.source
             if (badge != null) OriginBadge(badge, small = true)
             if (live) Text(
-                item.subtitle.orEmpty(), color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+                item.subtitle.orEmpty(), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1,
                 modifier = Modifier.padding(start = if (badge != null && badge.badge.isNotEmpty()) 10.dp else 0.dp),
             )
         }
@@ -352,9 +354,9 @@ private fun HeroPanel(item: ContentItem?, state: LauncherUiState, modifier: Modi
             info?.country?.substringBefore(","),
             item.remainingMinutes?.let(s.remaining),
         )
-        if (meta.isNotEmpty()) Text(meta.joinToString("  •  "), Modifier.padding(top = 3.dp), color = Color.White.copy(alpha = 0.68f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (meta.isNotEmpty()) Text(meta.joinToString("  •  "), Modifier.padding(top = 3.dp), color = Color.White, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         (item.description ?: info?.description)?.let {
-            Text(it, Modifier.padding(top = 6.dp), color = Color.White.copy(alpha = 0.84f), fontSize = 12.sp, lineHeight = 16.sp, maxLines = if (live) 5 else if (info != null) 2 else 3, overflow = TextOverflow.Ellipsis)
+            Text(it, Modifier.padding(top = 4.dp), color = Color.White, fontSize = 14.sp, lineHeight = 18.sp, maxLines = if (live) 5 else if (info != null) 2 else 3, overflow = TextOverflow.Ellipsis)
         }
         info?.director?.takeIf { it.isNotEmpty() }?.let { InfoLine(s.evo.director, it.take(2).joinToString(", ")) }
         info?.cast?.takeIf { it.isNotEmpty() }?.let { InfoLine(s.evo.cast, it.take(4).joinToString(", ")) }
@@ -362,7 +364,7 @@ private fun HeroPanel(item: ContentItem?, state: LauncherUiState, modifier: Modi
         item.progress?.let { Progress(it, Modifier.padding(top = 6.dp)) }
         if (live || title) {
             val on = if (live) item.channelId in state.favoriteChannels else state.myList.any { it.id == item.id }
-            Text(s.evo.holdOk(on), Modifier.padding(top = 6.dp), color = if (on) LocalAccent.current else Color.White.copy(alpha = 0.45f), fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1)
+            Text(s.evo.holdOk(on), Modifier.padding(top = 6.dp), color = if (on) LocalAccent.current else Color.White, fontSize = 11.sp, lineHeight = 13.sp, maxLines = 1)
         }
     }
 }
@@ -370,26 +372,26 @@ private fun HeroPanel(item: ContentItem?, state: LauncherUiState, modifier: Modi
 /** YouTube snimak: kanal i pratioci, pregledi, datum, trajanje, lajkovi, pa opis koliko stane. */
 @Composable
 private fun VideoInfo(item: ContentItem, v: com.maverick.launcher.data.YoutubeSource.Video?, s: com.maverick.launcher.ui.i18n.Strings, modifier: Modifier) = Column(modifier) {
-    val small = Modifier.padding(top = 4.dp)
+    val small = Modifier.padding(top = 3.dp)
     (v?.channel ?: item.subtitle)?.let { name ->
         Row(small, verticalAlignment = Alignment.CenterVertically) {
-            Text(name, Modifier.weight(1f, fill = false), color = Color.White, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            v?.subscribers?.let { Text("  •  $it", color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp, maxLines = 1) }
+            Text(name, Modifier.weight(1f, fill = false), color = Color.White, fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            v?.subscribers?.let { Text("  •  $it", color = Color.White, fontSize = 14.sp, maxLines = 1) }
         }
     }
     val facts = listOfNotNull(v?.views, v?.likes?.let(s.evo.likes), v?.duration ?: item.runtime)
-    if (facts.isNotEmpty()) Text(facts.joinToString("  •  "), small, color = Color.White.copy(alpha = 0.86f), fontSize = 12.sp, lineHeight = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    if (facts.isNotEmpty()) Text(facts.joinToString("  •  "), small, color = Color.White, fontSize = 14.sp, lineHeight = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     val time = listOfNotNull(v?.date, v?.ago?.takeIf { it != v.date }, item.remainingMinutes?.let(s.remaining))
-    if (time.isNotEmpty()) Text(time.joinToString("  •  "), Modifier.padding(top = 2.dp), color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp, lineHeight = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    if (time.isNotEmpty()) Text(time.joinToString("  •  "), Modifier.padding(top = 2.dp), color = Color.White, fontSize = 14.sp, lineHeight = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     (v?.description ?: item.description)?.let {
-        Text(it, Modifier.padding(top = 6.dp).weight(1f, fill = false), color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp, lineHeight = 16.sp, maxLines = 5, overflow = TextOverflow.Ellipsis)
+        Text(it, Modifier.padding(top = 6.dp).weight(1f, fill = false), color = Color.White, fontSize = 14.sp, lineHeight = 18.sp, maxLines = 5, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
-private fun InfoLine(label: String, value: String) = Row(Modifier.padding(top = 4.dp)) {
-    Text("$label:  ", color = Color.White.copy(alpha = 0.5f), fontSize = 12.sp, lineHeight = 15.sp)
-    Text(value, color = Color.White.copy(alpha = 0.9f), fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+private fun InfoLine(label: String, value: String) = Row(Modifier.padding(top = 3.dp)) {
+    Text("$label:  ", color = Color.White, fontSize = 14.sp, lineHeight = 18.sp)
+    Text(value, color = Color.White, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
 @Composable

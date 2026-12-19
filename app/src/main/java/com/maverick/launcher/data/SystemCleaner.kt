@@ -11,9 +11,11 @@ data class CleanResult(val stoppedApps: Int, val freedMb: Long, val usedAdb: Boo
  * Optimizacija: gasi aplikacije koje rade u pozadini i oslobadja RAM, bez diranja sistema.
  *  - force-stop samo za korisnicke (ne sistemske) aplikacije koje trenutno rade,
  *  - nikad: Maverick, podrazumevani launcher, tastatura, servisi pristupacnosti, aplikacija koja pusta zvuk/video,
- *  - zatim `am kill-all` (sistem sam gasi samo procese koje je bezbedno ugasiti).
+ *  - zatim `am kill` za ostale (sistem gasi samo procese koje je bezbedno ugasiti).
+ * [keep] = aplikacije iz kojih Maverick pusta sadrzaj (TV, Stremio, YouTube): ostaju upaljene, jer inace sledeci kanal
+ * ili film ceka da se one ponovo pokrenu (EON: 11 s umesto 1 s). Zato nema `am kill-all`.
  */
-class SystemCleaner(private val context: Context, private val adb: LocalAdb) {
+class SystemCleaner(private val context: Context, private val adb: LocalAdb, private val keep: () -> Set<String>) {
 
     suspend fun clean(): CleanResult {
         val before = availableMb()
@@ -22,16 +24,17 @@ class SystemCleaner(private val context: Context, private val adb: LocalAdb) {
                 .map { it.removePrefix("package:").trim() }.filter { it.isNotEmpty() }.toSet()
             val running = adb.shell("ps -A -o NAME").lineSequence()
                 .map { it.trim().substringBefore(':') }.filter { it.isNotEmpty() }.toSet()
-            val targets = (third intersect running) - protectedPackages()
+            val targets = (third intersect running) - protectedPackages() - keep()
             if (targets.isNotEmpty()) adb.shell(targets.joinToString("; ") { "am force-stop $it" })
-            adb.shell("am kill-all")
+            killBackground()
             targets.size
         }
         if (output.isFailure) {
             // Bez ADB-a: samo ono sto Android dozvoljava obicnoj aplikaciji.
             val am = context.getSystemService(ActivityManager::class.java)
             val pm = context.packageManager
-            pm.getInstalledApplications(0).forEach { runCatching { am.killBackgroundProcesses(it.packageName) } }
+            val kept = keep()
+            pm.getInstalledApplications(0).filter { it.packageName !in kept }.forEach { runCatching { am.killBackgroundProcesses(it.packageName) } }
             return CleanResult(0, (availableMb() - before).coerceAtLeast(0), usedAdb = false)
         }
         delay(1200)
@@ -50,11 +53,20 @@ class SystemCleaner(private val context: Context, private val adb: LocalAdb) {
      * alarmi, poslovi, muzika i servisi u prvom planu ostaju netaknuti.
      */
     suspend fun gentle() {
-        if (adb.shellOrNull("am kill-all") != null) return
+        if (runCatching { killBackground() }.isSuccess) return
+        val kept = keep()
         val am = context.getSystemService(ActivityManager::class.java)
         context.packageManager.getInstalledApplications(0)
-            .filter { it.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM == 0 && it.packageName != context.packageName }
+            .filter { it.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM == 0 && it.packageName != context.packageName && it.packageName !in kept }
             .forEach { runCatching { am.killBackgroundProcesses(it.packageName) } }
+    }
+
+    /** Kao `am kill-all`, ali bez aplikacija koje launcher koristi (i bez WebView procesa u kojima one crtaju). */
+    private suspend fun killBackground() {
+        val known = adb.shell("pm list packages").lineSequence().map { it.removePrefix("package:").trim() }.toSet()
+        val running = adb.shell("ps -A -o NAME").lineSequence().map { it.trim().substringBefore(':') }.toSet()
+        val kill = (running intersect known) - keep() - context.packageName - WEBVIEW
+        if (kill.isNotEmpty()) adb.shell(kill.joinToString("; ", postfix = "; true") { "am kill $it" })
     }
 
     private suspend fun protectedPackages(): Set<String> = buildSet {
@@ -81,5 +93,9 @@ class SystemCleaner(private val context: Context, private val adb: LocalAdb) {
         val info = ActivityManager.MemoryInfo()
         context.getSystemService(ActivityManager::class.java).getMemoryInfo(info)
         return info.availMem / (1024 * 1024)
+    }
+
+    private companion object {
+        val WEBVIEW = setOf("com.google.android.webview", "com.android.webview", "com.android.chrome")
     }
 }

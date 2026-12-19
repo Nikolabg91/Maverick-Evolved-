@@ -154,17 +154,19 @@ fun EvoTopBar(
     val now = rememberNow()
     val strings = LocalStrings.current
     val show = LocalStatusBar.current
-    Box(modifier.fillMaxWidth().height(62.dp).padding(start = 48.dp, end = 40.dp)) {
-        Row(Modifier.align(Alignment.CenterStart), verticalAlignment = Alignment.CenterVertically) {
+    Box(modifier.fillMaxWidth().height(62.dp)) {
+        Row(Modifier.align(Alignment.CenterStart).padding(start = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             androidx.compose.foundation.Image(
                 androidx.compose.ui.res.painterResource(com.maverick.launcher.R.drawable.logo_mark), null,
-                modifier = Modifier.size(36.dp, 42.dp),
+                modifier = Modifier.size(25.dp, 29.dp),
             )
-            Spacer(Modifier.width(10.dp))
-            Text("MAVERICK", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, letterSpacing = 1.sp)
+            Spacer(Modifier.width(7.dp))
+            Text("MAVERICK", color = Color.White, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, letterSpacing = 0.7.sp)
         }
-        Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically, content = center)
-        Row(Modifier.align(Alignment.CenterEnd).widthIn(max = 245.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically) {
+            center()
+        }
+        Row(Modifier.align(Alignment.CenterEnd).padding(end = 40.dp).widthIn(max = 216.dp), verticalAlignment = Alignment.CenterVertically) {
             // Status u tri kratka reda, pa podesavanja, pa sat: sve staje desno od menija i pretrage.
             val lines = listOfNotNull(
                 listOfNotNull(weather?.temperature?.takeIf { show.weather }?.let { "$it°" }, weather?.city?.takeIf { show.location && it.isNotBlank() }).joinToString("  ·  ").ifBlank { null },

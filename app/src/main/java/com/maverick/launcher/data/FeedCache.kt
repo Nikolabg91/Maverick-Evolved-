@@ -28,6 +28,8 @@ class FeedCache(context: Context) {
         )
     }
 
+    fun has(key: String): Boolean = File(dir, "media_$key.json").exists()
+
     suspend fun saveMedia(key: String, feed: MediaFeed) = write("media_$key") {
         put("new", items(feed.new))
         put("continue", items(feed.continueWatching))

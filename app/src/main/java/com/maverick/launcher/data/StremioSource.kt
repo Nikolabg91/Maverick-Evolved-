@@ -50,6 +50,15 @@ class StremioSource(context: Context) {
         if (prefs.contains("auth")) prefs.edit().clear().apply()
     }
 
+    /**
+     * Stremijev server za pustanje (poseban proces) krece cim se otvori prozor sa linkovima, pa je spreman do izbora.
+     * Ne trazi i ne preuzima nista. Trazi root ADB; gde ga nema, Stremio ga sam pokrene kao i do sada.
+     */
+    suspend fun warm() {
+        val pkg = Providers.STREMIO.packageNames.first()
+        adb.shellOrNull("pidof $pkg:stremio_server_process >/dev/null || am startservice -n $pkg/com.stremio.tv.ServerService >/dev/null 2>&1; true")
+    }
+
     /** Broj dodataka iz poslednjeg citanja; null = jos nije procitano. */
     val knownAddons: Int? get() = prefs.getString(KEY_ADDONS, null)?.let { runCatching { parseAddons(JSONArray(it)).size }.getOrNull() }
 

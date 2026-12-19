@@ -77,18 +77,17 @@ object Curtain {
             val audio = app.getSystemService(AudioManager::class.java)
             if (this@Curtain.hold) {
                 val until = System.currentTimeMillis() + HOLD_MS
-                while (this@Curtain.hold && System.currentTimeMillis() < until) delay(100)
-                delay(200)
+                while (this@Curtain.hold && System.currentTimeMillis() < until) delay(50)
             }
             val start = System.currentTimeMillis()
-            // Zvuk koji je mozda jos trajao iz prethodne aplikacije ne racunaj odmah.
-            delay(900)
+            // Zvuk koji vec traje je od pre (prethodna aplikacija ili kanal): sacekaj da stane, najvise 1,2 s.
+            while (audio.isMusicActive && System.currentTimeMillis() - start < 1_200) delay(50)
             var playing = 0
-            while (System.currentTimeMillis() - start < timeoutMs && playing < 3) {
-                delay(200)
+            while (System.currentTimeMillis() - start < timeoutMs && playing < 4) {
+                delay(100)
                 playing = if (audio.isMusicActive) playing + 1 else 0
             }
-            DebugLog.log("curtain", "'${item.title}': ${if (playing >= 3) "playing" else "timeout"} after ${System.currentTimeMillis() - start} ms")
+            DebugLog.log("curtain", "'${item.title}': ${if (playing >= 4) "playing" else "timeout"} after ${System.currentTimeMillis() - start} ms")
             hide()
         }
     }

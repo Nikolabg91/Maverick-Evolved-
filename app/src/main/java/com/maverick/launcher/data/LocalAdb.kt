@@ -82,6 +82,9 @@ class LocalAdb private constructor(context: Context) {
     private fun connection(): Dadb =
         dadb ?: Dadb.create("127.0.0.1", 5555, keyPair(), 4_000, 30_000).also { dadb = it }
 
+    /** Posebna veza za dugotrajan pomocni proces (ne blokira [shell]). Zove se van glavne niti. */
+    fun newConnection(timeoutMs: Int): Dadb = Dadb.create("127.0.0.1", 5555, keyPair(), 4_000, timeoutMs)
+
     private fun close() {
         runCatching { dadb?.close() }
         dadb = null

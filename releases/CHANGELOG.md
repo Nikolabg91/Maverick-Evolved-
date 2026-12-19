@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0-alpha4
+- Optimize no longer stops the TV app, Stremio and the YouTube app, so the next channel or film does not wait for them to start again.
+- Choosing another channel while the TV app is already running opens the right channel, also when the same show is on several channels.
+- Entering the TV app profile is faster, and the cover picture goes away as soon as the content plays.
+- Shelves of Netflix, Prime Video and the other services are prepared in advance; the TV guide is refreshed while you watch something else.
+- The menu is centred, the logo is smaller, the info card has larger white text.
+
 ## 1.0.0-alpha3
 - Settings rebuilt: General, Appearance, Content, Profile, Android. Content follows the launcher's own sections. Only options that exist on the TV are listed.
 - Two themes: Bubbles and Neon. Neon now covers the whole interface. Older themes are removed; saved choices fall back to Bubbles.

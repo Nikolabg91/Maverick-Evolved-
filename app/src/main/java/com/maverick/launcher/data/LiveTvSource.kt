@@ -4,6 +4,9 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -28,6 +31,8 @@ data class GuideProgram(
 class TvGuide(val channels: List<GuideChannel>, programs: List<GuideProgram>) {
     val byChannel: Map<String, List<GuideProgram>> = programs.groupBy { it.channel }.mapValues { (_, l) -> l.sortedBy { it.start } }
     val end: Long = programs.maxOfOrNull { it.stop } ?: 0L
+    /** Na kojim kanalima ide koja emisija (racuna se tek kad prvi put zatreba). */
+    internal val carriers: Map<ShowKey, Set<String>> by lazy { programs.groupBy({ showKey(it.title, it.image) }, { it.channel }).mapValues { it.value.toSet() } }
 
     fun now(channel: String, at: Long): GuideProgram? = byChannel[channel]?.firstOrNull { at >= it.start && at < it.stop }
     fun next(channel: String, at: Long): GuideProgram? = byChannel[channel]?.firstOrNull { it.start > at }
@@ -57,7 +62,8 @@ class LiveTvSource(private val context: Context) {
     suspend fun refresh(): Boolean = withContext(Dispatchers.IO) {
         lock.withLock {
             var changed = false
-            if (guide == null) runCatching { GuideJson.read(JSONObject(file.readText())) }.getOrNull()?.let { guide = it; changed = true }
+            val from = System.currentTimeMillis()
+            if (guide == null) runCatching { GuideJson.read(JSONObject(file.readText())) }.getOrNull()?.let { guide = it; changed = true; DebugLog.log("guide", "from disk in ${System.currentTimeMillis() - from} ms") }
             val now = System.currentTimeMillis()
             val stale = guide == null || now - prefs.getLong(KEY_AT, 0) > MAX_AGE_MS || (guide?.end ?: 0) < now + 2 * HOUR
             if (stale && now - lastTry > RETRY_MS) {
@@ -66,6 +72,7 @@ class LiveTvSource(private val context: Context) {
                     .onSuccess { g ->
                         if (g.channels.isNotEmpty()) {
                             guide = g
+                            DebugLog.log("guide", "downloaded in ${System.currentTimeMillis() - now} ms, ${g.channels.size} channels")
                             changed = true
                             file.parentFile?.mkdirs()
                             file.writeText(GuideJson.write(g).toString())
@@ -125,30 +132,27 @@ class LiveTvSource(private val context: Context) {
             .putExtra("deepLinkData", JSONObject().put("type", "EVENT").put("id", 0).put("channelId", id).toString())
     }
 
-    /** Broj kanala u EON-u: zapamcen, ili preko EON-ove javne pretrage po emisiji koja je upravo na kanalu. */
+    /** Broj kanala u EON-u: zapamcen, ili preko EON-ove javne pretrage po emisijama tog kanala ([pickChannel]). */
     suspend fun eonChannelId(channel: String): Int? = withContext(Dispatchers.IO) {
         prefs.getInt(KEY_EON + channel, 0).takeIf { it > 0 }?.let { return@withContext it }
         val g = guide ?: return@withContext null
-        val now = System.currentTimeMillis()
-        val current = g.now(channel, now) ?: return@withContext null
-        // Ista emisija moze istovremeno da ide na vise kanala: tada odlucuje trajanje emisije.
-        val sameTitle = g.channels.count { g.now(it.id, now)?.title.equals(current.title, true) }
-        val hits = eonSearch(current.title).filter { it.title.equals(current.title, true) }
-        val ids = hits.map { it.channelId }.distinct()
-        val id = when {
-            ids.size == 1 && sameTitle == 1 -> ids.single()
-            else -> hits.filter { kotlin.math.abs(it.duration - (current.stop - current.start)) < 60_000L }.map { it.channelId }.distinct()
-                .singleOrNull()?.takeIf { sameTitle == 1 || uniqueSlot(g, current, now) }
+        val start = System.currentTimeMillis()
+        val shows = g.tellingShows(channel, start)
+        val hits = HashMap<ShowKey, Set<Int>>()
+        // Obicno su dovoljne tri emisije; ostale samo ako jos nije jasno.
+        var pick: ChannelPick? = null
+        for (part in listOf(shows.take(3), shows.drop(3).take(8))) {
+            if (part.isEmpty()) break
+            coroutineScope { part.map { (key, title) -> async { key to eonSearch(title).filter { it.key == key }.map { it.channelId }.toSet() } }.awaitAll() }
+                .let { hits.putAll(it) }
+            pick = pickChannel(hits, g.carriers)
+            if (pick?.sure == true) break
         }
-        DebugLog.log("eon", "channel '$channel' ('${current.title}'): ${ids.size} hits -> $id")
-        id?.also { prefs.edit().putInt(KEY_EON + channel, it).apply() }
+        DebugLog.log("eon", "channel '$channel': $pick from ${hits.size} shows in ${System.currentTimeMillis() - start} ms")
+        pick?.also { if (it.sure) prefs.edit().putInt(KEY_EON + channel, it.id).apply() }?.id
     }
 
-    private fun uniqueSlot(g: TvGuide, p: GuideProgram, now: Long) = g.channels.count { c ->
-        g.now(c.id, now)?.let { it.title.equals(p.title, true) && it.stop - it.start == p.stop - p.start } == true
-    } == 1
-
-    private data class EonHit(val title: String, val channelId: Int, val duration: Long)
+    private data class EonHit(val key: ShowKey, val channelId: Int)
 
     private fun eonSearch(query: String): List<EonHit> = runCatching {
         context.contentResolver.query(Uri.parse("content://$EON_SEARCH/livetv/search_suggest_query"), null, null, arrayOf(query), null)?.use { c ->
@@ -156,7 +160,7 @@ class LiveTvSource(private val context: Context) {
                 while (c.moveToNext()) {
                     fun col(n: String) = c.getColumnIndex(n).takeIf { it >= 0 }?.let { c.getString(it) }
                     val id = runCatching { JSONObject(col("suggest_intent_data").orEmpty()).getInt("channelId") }.getOrNull() ?: continue
-                    add(EonHit(col("suggest_text_1").orEmpty(), id, col("suggest_duration")?.toLongOrNull() ?: 0L))
+                    add(EonHit(showKey(col("suggest_text_1").orEmpty(), col("suggest_result_card_image")), id))
                 }
             }
         }.orEmpty()
@@ -187,6 +191,31 @@ class LiveTvSource(private val context: Context) {
         const val MAX_AGE_MS = 8 * HOUR
         const val RETRY_MS = 10 * 60_000L
     }
+}
+
+/** Emisija po naslovu i slici: vodic i EON koriste iste slike, pa su "Vesti" sa dva kanala dve razlicite emisije. */
+internal data class ShowKey(val title: String, val image: String)
+
+internal fun showKey(title: String, image: String?) = ShowKey(
+    title.lowercase(),
+    image.orEmpty().substringAfterLast('/').substringBeforeLast('.').removeSuffix("_xl").removeSuffix("_stb").replace('-', '_'),
+)
+
+/** Emisije kanala koje ga najbolje razlikuju (one koje daje najmanje drugih kanala), sa naslovom za pretragu. */
+internal fun TvGuide.tellingShows(channel: String, now: Long): List<Pair<ShowKey, String>> =
+    byChannel[channel].orEmpty().filter { it.stop > now && it.title.isNotBlank() }
+        .map { showKey(it.title, it.image) to it.title }.distinctBy { it.first }
+        .sortedBy { carriers[it.first]?.size ?: 1 }
+
+internal data class ChannelPick(val id: Int, val sure: Boolean)
+
+/** Svaka emisija glasa za kanale na kojima je EON nalazi; emisija koja ide na vise kanala vredi srazmerno manje. */
+internal fun pickChannel(hits: Map<ShowKey, Set<Int>>, carriers: Map<ShowKey, Set<String>>): ChannelPick? {
+    val votes = HashMap<Int, Double>()
+    for ((show, ids) in hits) for (id in ids) votes.merge(id, 1.0 / ids.size / (carriers[show]?.size ?: 1).coerceAtLeast(1), Double::plus)
+    val top = votes.entries.sortedWith(compareBy({ -it.value }, { it.key })).take(2)
+    val best = top.firstOrNull()?.takeIf { it.value >= 0.3 } ?: return null
+    return ChannelPick(best.key, sure = top.size == 1 || top[1].value <= best.value * 0.6)
 }
 
 private const val KEEP_AHEAD_MS = 20 * 3600_000L

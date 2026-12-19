@@ -10,7 +10,7 @@ import org.json.JSONArray
 /**
  * Izbor profila pri ulasku u EON ("Izaberite profil"). EON taj ekran prikaze pri svakom hladnom startu i pritom
  * zaboravi trazeni kanal, pa se ovde izabere profil iz podesavanja, a kanal se posle posalje ponovo.
- * Ekran se cita kroz lokalni ADB (uiautomator), a bira tasterima kao sa daljinskog.
+ * Ekran se cita kroz lokalni ADB ([ScreenReader]), a bira tasterima kao sa daljinskog.
  */
 class TvProfiles(context: Context) {
     private val prefs = context.getSharedPreferences("tv_profiles", Context.MODE_PRIVATE)
@@ -26,56 +26,123 @@ class TvProfiles(context: Context) {
 
     enum class Result { /** Vec je otvoren kanal. */ PLAYING, /** Pocetni ekran aplikacije (posle izbora profila ili bez njega). */ MENU, /** Nije uspelo na vreme. */ FAILED }
 
+    private val reader = ScreenReader(context.applicationContext)
+
     /**
-     * Aplikacija nema otvoren ekran: krenuce od izbora profila. Sam proces nije merilo (pozadinski posao ga probudi).
-     * false i kad ADB nije dostupan.
+     * Aplikacija krece od nule: nema otvoren ekran, ili ga ima u spisku ali joj je proces ugasen. Samo proces nije
+     * merilo (pozadinski posao ga probudi). false i kad ADB nije dostupan.
      */
-    suspend fun cold(pkg: String): Boolean = adb.shellOrNull("dumpsys activity activities | grep -c 'Hist.*$pkg/'; true")?.trim() == "0"
+    suspend fun cold(pkg: String): Boolean =
+        adb.shellOrNull("pidof $pkg >/dev/null && dumpsys activity activities | grep -c 'Hist.*$pkg/' || echo 0")?.trim()?.lines()?.last() == "0"
+
+    /**
+     * Novi kanal u vec upaljenoj aplikaciji (ona je upravo dovedena na ekran, bez kanala). Dok je neki kanal preko celog
+     * ekrana, EON odbija zahtev za drugi ("Uncaught (in promise)") i ostaje na starom; prihvata ga samo iz svog menija.
+     * Zato: "Nazad" do menija, pa tek onda [send]. Bez ADB-a ostaje samo obican zahtev.
+     */
+    suspend fun switchChannel(pkg: String, want: String?, onAsk: () -> Unit, send: () -> Unit) {
+        try {
+            if (reader.read() == null) return send()
+            val start = System.currentTimeMillis()
+            var backs = 0
+            var other = 0
+            while (System.currentTimeMillis() - start < SWITCH_MS) {
+                when (read(pkg)) {
+                    Screen.None -> other = 0
+                    Screen.Menu -> {
+                        DebugLog.log("tvprofile", "menu after ${System.currentTimeMillis() - start} ms, back x$backs")
+                        return openFromMenu(pkg, send)
+                    }
+                    is Screen.Profiles -> {
+                        if (pass(pkg, want, cold = true, onAsk) == Result.MENU) openFromMenu(pkg, send)
+                        return
+                    }
+                    // Dva citanja zaredom: odmah po dolasku na ekran slika ume da bude prazna i kad je meni otvoren.
+                    else -> if (++other >= 2 && backs < 4) {
+                        reader.key(KEY_BACK)
+                        backs++
+                        other = 0
+                        val end = System.currentTimeMillis() + BACK_MS
+                        while (System.currentTimeMillis() < end && read(pkg).let { it != Screen.Menu && it !is Screen.Profiles }) delay(50)
+                    }
+                }
+                delay(60)
+            }
+            DebugLog.log("tvprofile", "menu not reached")
+            send()
+        } finally {
+            reader.close()
+        }
+    }
+
+    /** Udje u aplikaciju sa profilom [want]; [send] (kanal) se salje ponovo ako je aplikacija stala na svom pocetnom ekranu. */
+    suspend fun enter(pkg: String, want: String?, cold: Boolean, onAsk: () -> Unit, send: (() -> Unit)? = null) {
+        try {
+            if (pass(pkg, want, cold, onAsk) == Result.MENU && send != null) openFromMenu(pkg, send)
+        } finally {
+            reader.close()
+        }
+    }
 
     /**
      * Ceka izbor profila i bira [want]. Ako profil nije podesen ili ne postoji, javi [onAsk] (korisnik bira sam)
-     * i saceka da to uradi.
+     * i saceka da to uradi. Uvodni ekran i slika kanala izgledaju isto (bez menija), pa odlucuje koliko to traje.
      */
-    suspend fun enter(pkg: String, want: String?, onAsk: () -> Unit): Result {
-        val end = System.currentTimeMillis() + START_MS
-        var other = 0
-        while (System.currentTimeMillis() < end) {
-            when (val screen = read(pkg)) {
-                Screen.None -> delay(250)
-                // Bez teksta: video preko celog ekrana ili uvodni ekran, pa se ceka duze.
-                Screen.Video, Screen.Other -> if (++other >= 4) return Result.PLAYING else delay(300)
-                Screen.Menu -> return Result.MENU
+    private suspend fun pass(pkg: String, want: String?, cold: Boolean, onAsk: () -> Unit): Result {
+        val start = System.currentTimeMillis()
+        var same: Screen? = null
+        var since = start
+        while (System.currentTimeMillis() - start < START_MS) {
+            val screen = read(pkg)
+            val kind = if (screen == Screen.Video) Screen.Other else screen
+            val now = System.currentTimeMillis()
+            if (kind != same) { same = kind; since = now }
+            when (kind) {
+                Screen.Other -> if (now - since > if (cold) SPLASH_MS else SETTLE_MS) return Result.PLAYING
+                // Vec upaljena aplikacija: kanal je poslat, meni se vidi samo dok se ekran menja.
+                Screen.Menu -> if (cold || now - since > SETTLE_MS) return Result.MENU
                 is Screen.Profiles -> {
-                    remember(screen.list)
-                    if (screen.list.none { it.name.equals(want, true) }) onAsk()
-                    else if (!choose(pkg, want!!, screen.list)) onAsk()
+                    remember(kind.list)
+                    DebugLog.log("tvprofile", "picker after ${now - start} ms")
+                    if (kind.list.none { it.name.equals(want, true) }) onAsk()
+                    else if (!choose(pkg, want!!, kind.list)) onAsk()
                     return if (waitGone(pkg)) Result.MENU else Result.FAILED
                 }
+                else -> Unit
             }
+            delay(POLL_MS)
         }
         return Result.FAILED
     }
 
     /** Procita profile iz sveze pokrenute aplikacije; null ako izbor nije prikazan. */
-    suspend fun learn(pkg: String): List<String>? {
+    suspend fun learn(pkg: String): List<String>? = try {
         val end = System.currentTimeMillis() + START_MS
-        while (System.currentTimeMillis() < end) {
-            (read(pkg) as? Screen.Profiles)?.let { return remember(it.list) }
-            delay(300)
+        var found: List<String>? = null
+        while (found == null && System.currentTimeMillis() < end) {
+            found = (read(pkg) as? Screen.Profiles)?.let { remember(it.list) }
+            if (found == null) delay(300)
         }
-        return null
+        found
+    } finally {
+        reader.close()
     }
 
     /**
      * Posle izbora profila aplikacija ode na svoj pocetni ekran. [send] salje kanal; ponavlja se dok je meni jos na
      * ekranu, jer dok se aplikacija prebacuje zahtev ume da propadne.
      */
-    suspend fun openFromMenu(pkg: String, send: () -> Unit) {
+    private suspend fun openFromMenu(pkg: String, send: () -> Unit) {
         repeat(6) { n ->
             send()
-            delay(1_200)
-            val now = read(pkg)
-            if (now == Screen.Other || now == Screen.Video) { DebugLog.log("tvprofile", "channel opened, try ${n + 1}"); return }
+            val end = System.currentTimeMillis() + RESEND_MS
+            var gone = 0
+            while (System.currentTimeMillis() < end) {
+                delay(POLL_MS)
+                val now = read(pkg)
+                gone = if (now == Screen.Other || now == Screen.Video) gone + 1 else 0
+                if (gone >= 2) { DebugLog.log("tvprofile", "channel opened, try ${n + 1}"); return }
+            }
         }
         DebugLog.log("tvprofile", "channel not opened")
     }
@@ -91,7 +158,7 @@ class TvProfiles(context: Context) {
             }
             // Posle pomeranja se ponovo cita: OK ide tek kad je fokus sigurno na trazenom profilu.
             adb.shellOrNull("input keyevent" + " ${if (moves > 0) KEY_RIGHT else KEY_LEFT}".repeat(kotlin.math.abs(moves)))
-            delay(400)
+            delay(250)
         }
         return false
     }
@@ -100,7 +167,7 @@ class TvProfiles(context: Context) {
         val end = System.currentTimeMillis() + USER_MS
         while (System.currentTimeMillis() < end) {
             if (read(pkg) == Screen.Menu) return true
-            delay(250)
+            delay(POLL_MS)
         }
         return false
     }
@@ -114,8 +181,7 @@ class TvProfiles(context: Context) {
         return n
     }
 
-    private suspend fun read(pkg: String): Screen =
-        adb.shellOrNull("uiautomator dump $DUMP >/dev/null 2>&1; cat $DUMP 2>/dev/null; rm -f $DUMP")?.let { parse(it, pkg) } ?: Screen.None
+    private suspend fun read(pkg: String): Screen = reader.read()?.let { parse(it, pkg) } ?: Screen.None
 
     internal sealed interface Screen {
         /** Aplikacija jos nije na ekranu (ili se jos ucitava). */
@@ -129,9 +195,15 @@ class TvProfiles(context: Context) {
     }
 
     companion object {
-        private const val DUMP = "/data/local/tmp/maverick_ui.xml"
         private const val START_MS = 30_000L
         private const val USER_MS = 60_000L
+        private const val POLL_MS = 120L
+        private const val SETTLE_MS = 1_500L
+        private const val SPLASH_MS = 10_000L
+        private const val RESEND_MS = 1_600L
+        private const val SWITCH_MS = 8_000L
+        private const val BACK_MS = 900L
+        private const val KEY_BACK = 4
         private const val KEY_LEFT = 21
         private const val KEY_RIGHT = 22
         private const val KEY_OK = 23

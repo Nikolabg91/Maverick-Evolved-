@@ -6,7 +6,7 @@ An Android TV launcher without a home screen: it opens straight on content. Live
 
 Based on [Maverick System](https://github.com/Nikolabg91/Maverick-System). Kotlin and Jetpack Compose for TV. Interface in Serbian (Latin) and English.
 
-**Status: 1.0.0-alpha3.** Early test version.
+**Status: 1.0.0-alpha4.** Early test version.
 
 ![Films](screenshots/03_filmovi.png)
 

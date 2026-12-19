@@ -318,6 +318,7 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
         val series = item.type == com.maverick.launcher.data.ContentType.SERIES
         _streams.value = StreamWindow(item, loadingAddons = true, loadingEpisodes = series)
         streamJob = viewModelScope.launch {
+            launch { stremio.warm() }
             if (series) launch { loadEpisodes(item) }
             loadAddons(item)
         }
@@ -457,6 +458,13 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
                 }
             }
         }
+        // Vodic se obnavlja i dok se gleda nesto drugo, da pri povratku nikad ne mora da se ceka.
+        viewModelScope.launch {
+            while (true) {
+                delay(30 * 60_000L)
+                runCatching { live.refresh() }
+            }
+        }
         viewModelScope.launch {
             settings.map { it.iconPack to it.customIcons }.distinctUntilChanged().collect { loadApps() }
         }
@@ -485,6 +493,17 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
             val resolved = runCatching { contentRepository.resolveOrigins(f) }.getOrDefault(f)
             if (resolved !== f) putFeed(tab.name, resolved)
             feedCache.saveMedia(tab.name, resolved)
+        }
+        prepareServices(s, inst)
+    }
+
+    /** Servisi (Netflix, Prime...) koji jos nikad nisu otvoreni: sadrzaj se pripremi na disku, pa se i prvi put otvaraju odmah. */
+    private suspend fun prepareServices(s: LauncherSettings, inst: Map<String, String>) {
+        for (tab in listOf(MediaTab.MOVIES, MediaTab.SERIES)) for (service in StreamingService.entries) {
+            val key = feedKey(tab, service)
+            if (key in feeds.value || feedCache.has(key)) continue
+            val f = runCatching { contentRepository.serviceFeed(tab, service, s, inst) }.getOrNull() ?: continue
+            if (f.popular.isNotEmpty()) feedCache.saveMedia(key, f)
         }
     }
 
@@ -529,7 +548,7 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
     private var lastAutoClean = 0L
 
     /**
-     * Kad je memorija tesna, a korisnik je na pocetnom ekranu: `am kill-all` (sistem gasi samo kesirane
+     * Kad je memorija tesna, a korisnik je na pocetnom ekranu: `am kill` (sistem gasi samo kesirane
      * pozadinske procese koje bi ionako mogao da ugasi). Bez force-stop-a, najvise jednom u 30 min.
      */
     private fun maybeAutoOptimize() {
@@ -854,7 +873,10 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private val cleaner = com.maverick.launcher.data.SystemCleaner(app, adb)
+    private val cleaner = com.maverick.launcher.data.SystemCleaner(app, adb) {
+        val p = com.maverick.launcher.data.Providers
+        (listOfNotNull(tvPackage(), settings.value.youtubeApp, settings.value.musicApp) + p.STREMIO.packageNames + p.SMARTTUBE.packageNames).toSet()
+    }
 
     /** Optimizacija (ciscenje sistema); vraca rezultat za poruku. */
     suspend fun optimize() = cleaner.clean()
