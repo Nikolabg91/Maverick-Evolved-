@@ -1,0 +1,4 @@
+<resources>
+    <string name="home_service_name">Maverick Home dugme</string>
+    <string name="home_service_description">Home dugme na daljinskom otvara Maverick launcher, i na uređajima gde se sistemski launcher ne može zameniti. Ne čita sadržaj ekrana.</string>
+</resources>

@@ -1,0 +1,27 @@
+*.iml
+.gradle/
+/local.properties
+/.idea/
+.DS_Store
+/build/
+/app/build/
+/remote/build/
+/captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# Paparazzi delovi (spajaju se u screenshots/ skriptom tools/stitch_screenshots.py)
+/app/src/test/snapshots/
+
+# Kotlin kompajler (logovi)
+.kotlin/
+
+# Lokalni snimak stanja TV-a (privatno)
+/tools/tv-backup/
+
+# Lokalne (privatne) beleske za Claude
+CLAUDE.local.md

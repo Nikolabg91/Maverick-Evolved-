@@ -1,0 +1,71 @@
+package com.maverick.launcher.ui.i18n
+
+/** Tekstovi novih ekrana: TV uzivo, servisi, prozor sa dodacima i linkovima. */
+data class EvoStrings(
+    val tabLive: String, val all: String, val watch: String, val resume: String, val addList: String, val inList: String,
+    val favorite: String, val unfavorite: String, val myList: String,
+    val now: String, val recent: String, val channels: String, val sport: String, val movies: String, val soon: String,
+    val liveEmpty: String, val serviceEmpty: String, val noTvApp: String,
+    val season: String, val chooseAddon: String, val links: (Int) -> String, val loadingLinks: String, val noLinks: String,
+    val noAddons: String, val linkError: String,
+    val stremio: String, val stremioDesc: String, val refresh: String, val notRead: String, val addonCount: (Int) -> String,
+    val stremioUnreadable: String, val openInStremio: String,
+    val tvProfile: String, val tvProfileDesc: String, val askProfile: String, val readProfiles: String, val readProfilesDesc: String, val readingProfiles: String, val profilesFailed: String,
+    val openingChannel: String, val openingMovie: String, val openingVideo: String, val channelNotFound: String, val noStremio: String,
+    val theme: String, val themeDesc: String,
+    val cast: String, val director: String, val holdOk: (Boolean) -> String,
+) {
+    /** Naslovi polica TV uzivo stizu kao kljucevi. */
+    fun liveShelf(key: String): String = when (key) {
+        "now" -> now
+        "recent" -> recent
+        "channels" -> channels
+        "sport" -> sport
+        "movies" -> movies
+        "soon" -> soon
+        else -> key
+    }
+
+    companion object {
+        val SR = EvoStrings(
+            tabLive = "TV uživo", all = "Sve", watch = "Gledaj", resume = "Nastavi", addList = "Lista", inList = "Na listi",
+            favorite = "Omiljeni", unfavorite = "Omiljeni", myList = "Moja lista",
+            now = "Trenutno", recent = "Nedavno gledani", channels = "Kanali", sport = "Sport uživo", movies = "Filmovi na TV-u", soon = "Uskoro počinje",
+            liveEmpty = "TV vodič trenutno nije dostupan. Proveri internet vezu.",
+            serviceEmpty = "Katalog ovog servisa trenutno nije dostupan.", noTvApp = "Izaberi aplikaciju za TV",
+            season = "Sezona", chooseAddon = "Izvor", links = { n -> "Linkovi · $n" }, loadingLinks = "Tražim linkove…",
+            noLinks = "Nijedan dodatak trenutno nema linkove za ovaj naslov.", noAddons = "Na tvom Stremio nalogu nema dodataka koji daju linkove za ovaj naslov.",
+            linkError = "Dodatak ne odgovara.",
+            stremio = "Stremio nalog", stremioDesc = "Maverick koristi nalog koji je prijavljen u Stremio aplikaciji na ovom TV-u: iz nje čita samo spisak dodataka. Nema posebne prijave.",
+            refresh = "Osveži", notRead = "Još nije pročitano", addonCount = { n -> "Dodaci sa linkovima: $n" },
+            stremioUnreadable = "Dodaci ne mogu da se pročitaju iz Stremio aplikacije na ovom uređaju.", openInStremio = "Otvori u Stremiju",
+            tvProfile = "Profil u TV aplikaciji", tvProfileDesc = "Ovim profilom se ulazi u TV aplikaciju. Ako nije izabran, aplikacija prikaže svoj izbor profila.",
+            askProfile = "Pitaj svaki put", readProfiles = "Učitaj profile", readProfilesDesc = "Nakratko otvara TV aplikaciju i čita imena profila iz nje.",
+            readingProfiles = "Čitam profile…", profilesFailed = "Profili nisu pročitani iz TV aplikacije",
+            openingChannel = "Otvaram kanal…", openingMovie = "Učitavam…", openingVideo = "Puštam…",
+            channelNotFound = "Ovaj kanal nije pronađen u TV aplikaciji", noStremio = "Stremio nije instaliran na ovom uređaju",
+            theme = "Tema", themeDesc = "Stil staklenih elemenata: mehurići sa drhtanjem, glatko staklo ili Neon (uglaste ploče sa neonskim svetlom).",
+            cast = "Uloge", director = "Režija", holdOk = { on -> if (on) "Na listi  ·  drži OK da ukloniš" else "Drži OK da dodaš na listu" },
+        )
+        val EN = EvoStrings(
+            tabLive = "Live TV", all = "All", watch = "Watch", resume = "Resume", addList = "My list", inList = "In my list",
+            favorite = "Favorite", unfavorite = "Favorite", myList = "My list",
+            now = "On now", recent = "Recently watched", channels = "Channels", sport = "Live sport", movies = "Movies on TV", soon = "Starting soon",
+            liveEmpty = "The TV guide isn't available right now. Check the internet connection.",
+            serviceEmpty = "This service's catalog isn't available right now.", noTvApp = "Choose a TV app",
+            season = "Season", chooseAddon = "Source", links = { n -> "Links · $n" }, loadingLinks = "Looking for links…",
+            noLinks = "None of your add-ons has links for this title right now.", noAddons = "Your Stremio account has no add-ons with links for this title.",
+            linkError = "The add-on isn't responding.",
+            stremio = "Stremio account", stremioDesc = "Maverick uses the account signed in to the Stremio app on this TV: it reads only the add-on list from it. No separate sign-in.",
+            refresh = "Refresh", notRead = "Not read yet", addonCount = { n -> "Add-ons with links: $n" },
+            stremioUnreadable = "The add-ons can't be read from the Stremio app on this device.", openInStremio = "Open in Stremio",
+            tvProfile = "Profile in the TV app", tvProfileDesc = "The TV app is entered with this profile. If none is chosen, the app shows its own profile picker.",
+            askProfile = "Ask every time", readProfiles = "Load profiles", readProfilesDesc = "Opens the TV app for a moment and reads the profile names from it.",
+            readingProfiles = "Reading profiles…", profilesFailed = "The profiles couldn't be read from the TV app",
+            openingChannel = "Opening the channel…", openingMovie = "Loading…", openingVideo = "Starting…",
+            channelNotFound = "This channel wasn't found in the TV app", noStremio = "Stremio isn't installed on this device",
+            theme = "Theme", themeDesc = "Style of the glass elements: wobbling bubbles, smooth glass, or Neon (chamfered panels with neon light).",
+            cast = "Cast", director = "Director", holdOk = { on -> if (on) "In your list  ·  hold OK to remove" else "Hold OK to add to your list" },
+        )
+    }
+}

@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Maverick Evolved</string>
+    <string name="home_service_name">Maverick Home button</string>
+    <string name="home_service_description">Makes the Home button on the remote open Maverick Evolved, also on devices where the system launcher can\'t be replaced. Does not read screen content.</string>
+</resources>

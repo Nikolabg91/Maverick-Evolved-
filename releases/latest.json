@@ -1,0 +1,11 @@
+{
+  "launcher": {
+    "versionCode": 1,
+    "versionName": "1.0.0-alpha1",
+    "apk": "Maverick-Evolved-1.0.0-alpha1.apk",
+    "notes": {
+      "sr": "Prva test verzija.",
+      "en": "First test version."
+    }
+  }
+}
