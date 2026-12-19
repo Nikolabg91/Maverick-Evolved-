@@ -136,7 +136,10 @@ class UpdateReceiver : BroadcastReceiver() {
 fun UpdateBanner(lang: String, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val s = RStrings.of(lang)
-    val prefs = remember { context.getSharedPreferences("update", Context.MODE_PRIVATE) }
+    val prefs = remember {
+        // Kao pocetni ekran krece pre otkljucavanja telefona: obicna podesavanja tada jos nisu dostupna (rusilo se pri paljenju).
+        context.createDeviceProtectedStorageContext().getSharedPreferences("update", Context.MODE_PRIVATE)
+    }
     var info by remember { mutableStateOf<RemoteUpdater.Info?>(null) }
     var progress by remember { mutableStateOf<Int?>(null) }
     var failed by remember { mutableStateOf(false) }

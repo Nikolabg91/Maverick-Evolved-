@@ -9,12 +9,12 @@
     }
   },
   "remote": {
-    "versionCode": 1,
-    "versionName": "1.0.0-alpha1",
-    "apk": "mEvolved-1.0.0-alpha1.apk",
+    "versionCode": 2,
+    "versionName": "1.0.0-alpha2",
+    "apk": "mEvolved-1.0.0-alpha2.apk",
     "notes": {
-      "sr": "Prva verzija.",
-      "en": "First version."
+      "sr": "Ispravljeno rušenje pri paljenju telefona kad je mEvolved početni ekran.",
+      "en": "Fixed a crash at phone start when mEvolved is the home screen."
     }
   }
 }

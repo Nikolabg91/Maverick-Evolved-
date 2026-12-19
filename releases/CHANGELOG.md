@@ -1,5 +1,9 @@
 # Changelog
 
+## mEvolved 1.0.0-alpha2
+- Fixed a crash at phone start when mEvolved is the home screen.
+- The scan screen explains where the code is in the new launcher.
+
 ## mEvolved 1.0.0-alpha1 (phone remote) and launcher 1.0.0-alpha5
 - New phone remote: the look of Maverick Remote, with the sections TV / Movies / Series / Tube.
 - TV opens the TV app on the profile chosen in the launcher; hold it for the live TV section.

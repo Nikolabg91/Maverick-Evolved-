@@ -6,7 +6,9 @@ Phone app `com.maverick.evolved.remote` (code namespace still `com.maverick.remo
 - `Bubbles.kt`: one row TV / FILMOVI / SERIJE / TUBE. TV tap = `O tv` (TV app on the profile set in the launcher), hold = `O live` (TV uživo section).
 - `KeyboardScreen.kt`: search tabs Filmovi / Serije / Tube; query and tab live in `MainActivity`, so coming back from the links keeps them.
 - `LinksScreen.kt`: mirror of the TV's link window (season, episode, addon, link). Opens by itself when the window opens on the TV, also when opened with the D-pad; Back closes both.
-- Can be the phone's HOME app (direct boot, prefs in device-protected storage), connects only while in front, updates itself from this repo (`Updater.kt`).
+- Can be the phone's HOME app (direct boot, ALL prefs through `createDeviceProtectedStorageContext()`, otherwise it crashes at boot), connects only while in front, updates itself from this repo (`Updater.kt`).
+- The user's dedicated phone: mEvolved holds the HOME role (no device owner / lock task), old `com.maverick.remote` is disabled with `pm disable-user`. Undo: `pm enable com.maverick.remote`, then give it the HOME role. The old `telefon-kiosk.sh` still targets the old package.
+- After changes to startup code, reboot the phone and check `logcat -b crash`.
 
 ## Protocol (TV side `app/.../launcher/remote/`, TCP 8642, one line each)
 - QR `maverick://connect?h=ip&p=port&k=token&n=tv&w=wifi`; `HELLO token name` → `OK name|wifi|vol|max|lang` + current `ST`, or `DENIED`.
