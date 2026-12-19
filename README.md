@@ -6,7 +6,7 @@ An Android TV launcher without a home screen: it opens straight on content. Live
 
 Based on [Maverick System](https://github.com/Nikolabg91/Maverick-System). Kotlin and Jetpack Compose for TV. Interface in Serbian (Latin) and English.
 
-**Status: 1.0.0-alpha4.** Early test version.
+**Status: 1.0.0-alpha5.** Early test version.
 
 ![Films](screenshots/03_filmovi.png)
 
@@ -43,6 +43,16 @@ ADB is used only by the TV talking to itself (127.0.0.1).
 Then open **Settings → General → Launcher** and press **Set up**: Maverick becomes the home screen, guards the Home button (accessibility service) and turns the stock launcher off. Nothing is deleted, and the same page brings the previous launcher back.
 
 ![Launcher settings](screenshots/09b_podesavanja_launcher.png)
+
+## Phone remote: mEvolved
+
+An Android phone on the same Wi-Fi becomes the remote. Install `mEvolved` from [`releases/`](releases/), open it and scan the code from the TV (Dock → Remote).
+
+Buttons for TV, Films, Series and Tube, a touchpad, volume and playback, and a search where season, add-on and link are picked on the phone. **TV** opens the TV app on the profile chosen in the launcher; hold it for the Live TV section.
+
+| | |
+|---|---|
+| ![mEvolved](screenshots/36_mevolved.png) | ![Links on the phone](screenshots/37_mevolved_links.png) |
 
 ## Stremio account
 

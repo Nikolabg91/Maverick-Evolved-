@@ -15,3 +15,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "MaverickEvolved"
 include(":app")
+include(":remote")

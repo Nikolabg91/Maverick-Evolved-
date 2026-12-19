@@ -50,4 +50,32 @@ class ProtocolTest {
         assertEquals("Streamly", first.getString("b"))
         assertEquals("", first.getString("i"))
     }
+
+    @Test
+    fun searchLettersOfNewAndOldRemote() {
+        assertEquals(RemoteSearch(com.maverick.launcher.data.SearchKind.SERIES, "dark city"), RemoteSearch.parse("S s dark city"))
+        assertEquals(com.maverick.launcher.data.SearchKind.ALL, RemoteSearch.parse("S m film").kind)
+        assertEquals(true, RemoteSearch.parse("S a song").music)
+    }
+
+    /** Telefon dobija samo dodatke sa linkovima, a adresa dodatka (moze da sadrzi licni kljuc) nikad. */
+    @Test
+    fun linkWindowForThePhone() {
+        val src = Provider("streamly", "Streamly", "S", 0xFF000000)
+        val a = listOf("one", "two").map { com.maverick.launcher.data.StreamAddon(it, "Addon $it", "https://addon/secretkey-$it/manifest.json") }
+        val link = com.maverick.launcher.data.StreamLink("Film 1080p", "1080p", "2 GB", "12", "x", "{\"url\":\"secretkey\"}")
+        val w = com.maverick.launcher.ui.StreamWindow(
+            ContentItem("tt1", "Film", ContentType.MOVIE, 2023, src), addons = a, addon = a[1],
+            links = mapOf(a[0].url to emptyList(), a[1].url to listOf(link)),
+        )
+        val json = remoteStreamsJson(w)
+        assertEquals(false, json.contains("secretkey"))
+        val o = JSONObject(json)
+        assertEquals(1, o.getJSONArray("addons").length())
+        assertEquals(1, o.getJSONArray("addons").getJSONObject(0).getInt("k"))
+        assertEquals(1, o.getInt("addon"))
+        assertEquals("12", o.getJSONArray("links").getJSONObject(0).getString("p"))
+        assertEquals(false, o.getBoolean("busy"))
+        assertEquals(false, JSONObject(remoteStreamsJson(null)).getBoolean("open"))
+    }
 }

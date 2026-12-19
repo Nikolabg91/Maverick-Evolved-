@@ -6,6 +6,7 @@ import android.os.Build
 import android.provider.Settings
 import android.view.KeyEvent
 import com.maverick.launcher.data.LocalAdb
+import com.maverick.launcher.data.SearchKind
 import dadb.AdbKeyPair
 import dadb.AdbShellStream
 import dadb.Dadb
@@ -28,15 +29,33 @@ import java.util.concurrent.Executors
 import kotlin.concurrent.thread
 import kotlin.math.roundToInt
 
-/** Pretraga sa telefona: [tube] = samo YouTube (Bioskop → Tube), inace Bioskop pretraga. [go] = predji na rezultate. */
-data class RemoteSearch(val tube: Boolean, val query: String, val go: Boolean = false, val music: Boolean = false)
+/** Pretraga sa telefona: isti tabovi kao na TV-u (filmovi / serije / Tube). [go] = predji na rezultate. */
+data class RemoteSearch(val kind: SearchKind, val query: String, val go: Boolean = false, val music: Boolean = false) {
+    companion object {
+        /** `S <slovo> <upit>`: f filmovi, s serije, t Tube; m (sve) i a (muzika) salje stari daljinski. */
+        fun parse(line: String) = RemoteSearch(
+            kind = when (line.getOrNull(2)) {
+                'f' -> SearchKind.MOVIES
+                's' -> SearchKind.SERIES
+                't' -> SearchKind.TUBE
+                else -> SearchKind.ALL
+            },
+            query = line.drop(4), music = line.getOrNull(2) == 'a',
+        )
+    }
+}
 
 /** Ostale komande sa telefona koje izvrsava launcher (kad je napred). */
 sealed interface RemoteAction {
-    /** `O tv|cinema|music`: otvori sekciju kao mehur na Pocetnoj. */
+    /** `O tv`: TV aplikacija na podesenom profilu; `O live|movies|series|tube`: sekcija launchera. */
     data class Open(val section: String) : RemoteAction
     /** `SO <kljuc>`: pusti rezultat pretrage (kljuc = "<id stavke>-<id izvora>"). */
     data class OpenResult(val key: String) : RemoteAction
+    /**
+     * Prozor sa linkovima: `LS <sezona>`, `LE <epizoda>`, `LA <dodatak>`, `LP <dodatak> <link>` (pusti), `LX` (zatvori).
+     * Dodatak i link su redni brojevi iz `ST`.
+     */
+    data class Link(val command: Char, val args: List<String>) : RemoteAction
 }
 
 /** Stanje daljinskog za QR prozor. */
@@ -51,10 +70,12 @@ data class RemoteState(
 )
 
 /**
- * Server za aplikaciju "Maverick daljinski" na telefonu (ista Wi-Fi mreza).
+ * Server za aplikaciju mEvolved (daljinski) na telefonu (ista Wi-Fi mreza).
  * Protokol: TCP, tekstualne linije. Telefon: `HELLO <token> <ime>`; TV: `OK <ime TV-a>|<wifi>|<jacina>|<max>|<jezik sr/en>`.
- * Telefon → TV: `D/R/U/K <keycode>`, `T <tekst>`, `V <0..1000>`, `S m|t|a <upit>`, `SG`, `SO <kljuc>`, `O tv|cinema|music`, `P` (ping).
- * TV → telefon: `P`, `L sr|en` (promena jezika), `RS <json>` (rezultati pretrage: q, busy, items[k,t,s,b,i]).
+ * Telefon → TV: `D/R/U/K <keycode>`, `T <tekst>`, `V <0..1000>`, `S f|s|t <upit>`, `SG`, `SO <kljuc>`,
+ * `O tv|live|movies|series|tube|optimize`, `LS/LE/LA/LP/LX` (izbor linka, vidi [RemoteAction.Link]), `P` (ping).
+ * TV → telefon: `P`, `L sr|en` (promena jezika), `RS <json>` (rezultati pretrage, [remoteResultsJson]),
+ * `ST <json>` (prozor sa linkovima, [remoteStreamsJson]).
  */
 object RemoteServer {
     const val PORT = 8642
@@ -67,7 +88,7 @@ object RemoteServer {
     @Volatile private var injector: AdbShellStream? = null
     @Volatile private var injectorDadb: Dadb? = null
     private var virtualVolume = 500
-    private var lastSearch = RemoteSearch(false, "")
+    private var lastSearch = RemoteSearch(SearchKind.ALL, "")
 
     /** The launcher already decided (once per process, i.e. per boot) whether to open the QR by itself. */
     @Volatile var autoQrDone = false
@@ -83,6 +104,14 @@ object RemoteServer {
 
     /** Rezultati pretrage za telefon (JSON u jednom redu). */
     fun publishResults(json: String) = broadcast("RS $json")
+
+    @Volatile private var streams = remoteStreamsJson(null)
+
+    /** Prozor sa linkovima (i zatvoren); telefon koji se tek poveze dobija poslednje stanje. */
+    fun publishStreams(json: String) {
+        streams = json
+        broadcast("ST $json")
+    }
 
     private fun broadcast(line: String) {
         if (clients.isEmpty()) return
@@ -178,6 +207,7 @@ object RemoteServer {
             if (_state.value.wifiName == null) runCatching { kotlinx.coroutines.runBlocking { refreshWifi() } }
             val (vol, max) = volume()
             send(client, "OK ${deviceName}|${_state.value.wifiName.orEmpty()}|$vol|$max|$language")
+            send(client, "ST $streams")
             injectorExec.execute { ensureInjector() }
             while (true) {
                 val line = reader.readLine() ?: break
@@ -203,14 +233,15 @@ object RemoteServer {
         when (line.firstOrNull()) {
             'P' -> send(c, "P")
             'V' -> setVolume(line.drop(2).trim().toIntOrNull() ?: return)
-            // "S m|t|a upit" (Bioskop / Tube / Muzika), "SG" = predji na rezultate.
+            // "S f|s|t upit", "SG" = predji na rezultate.
             'S' -> {
                 if (line.startsWith("SO ")) { actions.tryEmit(RemoteAction.OpenResult(line.drop(3).trim())); return }
                 lastSearch = if (line.startsWith("SG")) lastSearch.copy(go = true)
-                else RemoteSearch(tube = line.getOrNull(2) == 't', query = line.drop(4), music = line.getOrNull(2) == 'a')
+                else RemoteSearch.parse(line)
                 searches.tryEmit(lastSearch)
             }
             'O' -> actions.tryEmit(RemoteAction.Open(line.drop(2).trim()))
+            'L' -> actions.tryEmit(RemoteAction.Link(line.getOrNull(1) ?: return, line.drop(3).split(' ').filter { it.isNotEmpty() }))
             'D', 'R', 'U', 'K', 'T' -> injectorExec.execute { forward(line) }
         }
     }

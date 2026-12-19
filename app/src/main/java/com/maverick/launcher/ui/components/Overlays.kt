@@ -301,7 +301,7 @@ fun MusicSourcesDialog(
 }
 
 /**
- * QR za aplikaciju "Maverick daljinski" na telefonu: telefon (ista Wi-Fi mreza) skenira kod
+ * QR za aplikaciju mEvolved na telefonu: telefon (ista Wi-Fi mreza) skenira kod
  * i postaje daljinski. Prikazuje i koji telefoni su povezani.
  */
 @Composable

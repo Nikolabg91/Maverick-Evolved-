@@ -10,13 +10,13 @@ New launcher built from Maverick Launcher (`../../Maverick launcher`, never edit
 - **TV app profile** (`data/TvProfiles.kt`, setting `tvProfile`): EON starts at "Izaberite profil" and drops the channel deep link, so the picker is read with `ScreenReader` (own `app_process` helper `ScreenDump.java`, ~5 ms per read; `uiautomator dump` took 3 s over live video and is only the fallback), the profile chosen with D-pad keys and the channel intent sent again until EON leaves its menu. When testing, never send keys while EON's picker is open (Down+OK switches on its "Zapamti me").
 - Settings gear = left of the clock in `EvoTopBar` (user: MUST stay there).
 - **Curtain** (`service/Curtain.kt`; no FLAG_NOT_TOUCHABLE, Android 12+ would make it 80% opaque; `hold` ignores sound until the right channel is sent): overlay that hides the other app's UI until sound starts or a timeout. TV, Stremio links and YouTube only.
-- Focus frame of cards = `amberFocus` (colour from `LocalAccent`). New texts go in `EvoStrings` (`s.evo`). `:remote` module is not in this project; the TV-side protocol is unchanged (port 8642, so don't run both launchers at once).
+- Focus frame of cards = `amberFocus` (colour from `LocalAccent`). New texts go in `EvoStrings` (`s.evo`). Phone remote = module `:remote`, app mEvolved, see `remote/CLAUDE.md` (port 8642, so don't run both launchers at once).
 - Screenshots: `evo*` tests use `EvoDemo` + generated pictures (`tools/gen_preview_art.py`). `GUIDE=/path.xml.gz` makes `EvoDataTest.realGuide` parse a real guide.
 - Info panel (`HeroPanel`) has NO buttons (user's request): year, genre, runtime, rating, country, director, cast (`details` = Cinemeta meta, loaded for the focused title). OK on a card plays, long OK toggles My list / favorite channel.
 - Tube info panel (`VideoInfo`): InnerTube `next` + `player` (`YoutubeSource.video`, hl `sr-Latn`/`en`), loaded for the focused video (`state.videos`).
 - Launcher settings (Opšte → Launcher, `StepRow`): `makeDefault` does everything in one press (role, Home service, other services off, stock launcher off); separate switches for the Home service and the stock launcher. LauncherX is `guarded` only while SetupWraith is ENABLED. `restorableHome` = saved previous launcher if still installed, else the stock one.
 - On the test TV Evolved IS the main launcher since 2026-12-19: install the full APK (not -PtestInstall). Old Maverick is uninstalled, LauncherX disabled; backup in `../tv-backup/`. Check the foreground app before sending keys or rebooting: the TV is in use.
-- Search: tabs Filmovi / Serije / Tube (`SearchKind`, starts from the current section), `ContentRepository.searchFlow` emits the catalog first and adds apps / origin service later; Tube results come from InnerTube search. `ALL` = phone remote, unchanged.
+- Search: tabs Filmovi / Serije / Tube (`SearchKind`, starts from the current section), `ContentRepository.searchFlow` emits the catalog first and adds apps / origin service later; Tube results come from InnerTube search. `ALL` = only the old phone remote.
 - Stream window asks all addons at once and shows only those with playable links (`StreamWindow.shownAddons`).
 - Channel logos are bundled in `assets/logos` (`logoFile(name)`, tiles made by `tools/gen_channel_logos.py`), because the guide's logo URLs are dead (404).
 - Service logos: `ui/components/ServiceLogo.kt` + `drawable-nodpi/logo_*.png` (from Wikimedia Commons).
@@ -31,7 +31,7 @@ New launcher built from Maverick Launcher (`../../Maverick launcher`, never edit
 - `StremioSource.warm()` starts Stremio's own streaming server when the link window opens (no download starts). `prepareServices` stores the shelves of never-opened services on disk; the guide is refreshed every 30 min check even while another app is on screen.
 - Top bar: the tab pill is exactly centred (52 dp spacer balances the search button). Info panel text is pure white, 14 sp (user's request).
 - Testing next to the old launcher: `assembleRelease -PtestInstall` = APK without the HOME category (the old launcher's HomeButtonService kicks every other HOME app off the screen). Home then always opens the old Maverick.
-- Tried on the test TV: channel opening (cold/warm), profile choice, curtain, Stremio addon list and links. NOT yet tried: playing a chosen link.
+- Tried on the test TV: channel opening (cold/warm), profile choice, curtain, Stremio addon list and links. Playing a chosen link works too.
 
 ---
 # Inherited from Maverick Launcher
@@ -74,7 +74,7 @@ Custom Android TV launcher (home screen app). Kotlin + Jetpack Compose for TV (`
 - `ui/screens/` — Home, Media ("BIOSKOP"), Search, Music, Apps; `settings/` — see Settings above
 - Design mockups: `../Slike (mockup)/`. Don't copy the "Nothing OS" branding from them.
 
-## Phone remote (module `:remote`, app "Maverick daljinski", `com.maverick.remote`)
+## OLD phone remote (the new one is in `remote/CLAUDE.md`; app "Maverick daljinski", `com.maverick.remote`)
 - Build: `./gradlew :remote:assembleRelease --no-daemon` → `remote/build/outputs/apk/release/remote-release.apk`; copy to `../Android Daljinski/Maverick-Daljinski.apk`; in `releases/` it is `Maverick-Remote-vX.Y.Z.apk`. App name: "Maverick Remote" (EN) / "Maverick daljinski" (`values-sr`). Previews: `./gradlew :remote:recordPaparazziDebug`.
 - Design source: `../Android Daljinski/Daljinski Mobilni.jpeg`. Glass UI drawn at 380x780 dp and scaled to the screen. Screens: QR scan (CameraX + zxing) → remote (no divider lines; compact header = SSID · TV name; sliding play/pause toggle) → SEARCH slides the remote up into the TV search screen: top slider Bioskop | Tube | Muzika, query sent live (`S m|t|a query`; Muzika = music apps' content + radio-browser.info stations played in the launcher by `RadioPlayer` + "play in app" via MEDIA_PLAY_FROM_SEARCH, then back to Muzika), Pretraži = `SG` (TV focuses first result). Tube = only YouTube results (`LauncherViewModel.remoteSearch`). ⋮ = rescan / disconnect.
 - TV side: QR bubble left of the settings gear on Home (clock far right) → `RemoteQrDialog` (Overlays.kt). `remote/RemoteServer.kt` (started in `MaverickApp`) listens on TCP 8642; QR = `maverick://connect?h=ip&p=port&k=token&n=tv&w=wifi`. Protocol lines: `HELLO token name` → `OK tv|wifi|vol|max|lang`; `D/R/U/K keycode`, `T text`, `V 0..1000`, `S m|t|a query`, `SG`, `SO key`, `O tv|cinema|music|movies|series|tube|recent|playlists|genres|optimize`, `P`; TV → phone `L sr|en`, `RS json` (search results). Details in `remote/CLAUDE.md`. A search from another app first injects HOME, then applies on resume.

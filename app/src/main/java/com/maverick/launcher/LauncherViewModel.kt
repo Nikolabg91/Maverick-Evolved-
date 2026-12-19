@@ -157,18 +157,14 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
         .scan(SearchDone(null, emptyList())) { prev, now -> if (now.results !== DONE) now else if (prev.req == now.req) prev else SearchDone(now.req, emptyList()) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchDone(null, emptyList()))
 
-    fun pickSearchKind(kind: com.maverick.launcher.data.SearchKind) { _searchTube.value = false; _searchMusic.value = false; _searchKind.value = kind }
+    fun pickSearchKind(kind: com.maverick.launcher.data.SearchKind) { _searchMusic.value = false; _searchKind.value = kind }
 
-    /** true = pretraga iz Tube (sa telefona): samo YouTube rezultati. */
-    private val _searchTube = MutableStateFlow(false)
     private val _searchGo = MutableStateFlow(0)
     val searchGo: StateFlow<Int> = _searchGo.asStateFlow()
 
-    val searchResults: StateFlow<List<SearchResult>> = combine(searchState, _searchTube, _searchKind) { st, tube, kind ->
+    val searchResults: StateFlow<List<SearchResult>> = combine(searchState, _searchKind) { st, kind ->
         // Posle promene taba stari rezultati (npr. filmovi) ne ostaju pod novim.
-        if (st.req?.kind != kind) emptyList()
-        else if (!tube) st.results
-        else st.results.filter { r -> r.source.packageNames.any { it in com.maverick.launcher.data.Providers.SMARTTUBE.packageNames || it in com.maverick.launcher.data.Providers.YOUTUBE.packageNames } || r.item.origin == com.maverick.launcher.data.Providers.YOUTUBE }
+        if (st.req?.kind != kind) emptyList() else st.results
     }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
@@ -362,6 +358,25 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
         _streams.value = null
         streamJob?.cancel()
         linkJob?.cancel()
+    }
+
+    /** Izbor u prozoru sa linkovima sa telefona; vraca link koji treba pustiti. Redni brojevi su iz `ST`. */
+    fun remoteLink(a: com.maverick.launcher.remote.RemoteAction.Link): com.maverick.launcher.data.StreamLink? {
+        val w = _streams.value ?: return null
+        val arg = a.args.firstOrNull().orEmpty()
+        when (a.command) {
+            'S' -> arg.toIntOrNull()?.let(::pickSeason)
+            'E' -> w.episodes.firstOrNull { it.id == arg }?.let(::pickEpisode)
+            'X' -> closeStreams()
+            'A' -> arg.toIntOrNull()?.let(w.addons::getOrNull)?.let(::pickAddon)
+            'P' -> {
+                val addon = arg.toIntOrNull()?.let(w.addons::getOrNull) ?: return null
+                val link = a.args.getOrNull(1)?.toIntOrNull()?.let { w.links[addon.url]?.getOrNull(it) } ?: return null
+                pickAddon(addon)
+                return link
+            }
+        }
+        return null
     }
 
     private fun editStreams(change: (StreamWindow) -> StreamWindow) = _streams.update { it?.let(change) }
@@ -599,12 +614,12 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun closeDock() { _dockVisible.value = false }
 
-    /** Pretraga sa telefona: kao Bioskop → Pretraga (Filmovi/Serije) ili Bioskop → Tube (samo YouTube). */
+    /** Pretraga sa telefona: ekran Pretraga na istom tabu (filmovi / serije / Tube). */
     fun remoteSearch(req: com.maverick.launcher.remote.RemoteSearch) {
-        _searchTube.value = req.tube
+        // Novo trazenje sklanja prozor sa linkovima; isti upit (povratak na telefonu) ga ne dira.
+        if (_streams.value != null && (req.query != _searchQuery.value || req.kind != _searchKind.value)) closeStreams()
+        pickSearchKind(req.kind)
         _searchMusic.value = req.music
-        _searchKind.value = com.maverick.launcher.data.SearchKind.ALL
-        if (!req.music) _mediaTab.value = if (req.tube) MediaTab.YOUTUBE else if (_mediaTab.value == MediaTab.SERIES) MediaTab.SERIES else MediaTab.MOVIES
         _searchQuery.value = req.query
         if (_screen.value != Screen.SEARCH) { _screen.value = Screen.SEARCH; _dockVisible.value = false }
         if (req.go) _searchGo.value++
@@ -613,7 +628,7 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
     private val _musicJump = MutableStateFlow<Pair<String, Int>?>(null)
     val musicJump: StateFlow<Pair<String, Int>?> = _musicJump.asStateFlow()
 
-    /** Sa telefona: Bioskop na izabranom tabu. */
+    /** Sa telefona: sekcija na izabranom tabu. */
     fun remoteMediaTab(tab: MediaTab) {
         closeStreams()
         selectMediaTab(tab)

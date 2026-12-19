@@ -1,11 +1,20 @@
 {
   "launcher": {
-    "versionCode": 4,
-    "versionName": "1.0.0-alpha4",
-    "apk": "Maverick-Evolved-1.0.0-alpha4.apk",
+    "versionCode": 5,
+    "versionName": "1.0.0-alpha5",
+    "apk": "Maverick-Evolved-1.0.0-alpha5.apk",
     "notes": {
-      "sr": "Kanali i filmovi se otvaraju brže, i posle optimizacije. Meni na sredini, manji logo, veća bela slova na kartici.",
-      "en": "Channels and films open faster, also after Optimize. Centred menu, smaller logo, larger white text on the info card."
+      "sr": "Podrška za novi daljinski mEvolved: izbor torenta na telefonu i TV aplikacija na tvom profilu.",
+      "en": "Support for the new mEvolved remote: pick links on the phone, TV app on your profile."
+    }
+  },
+  "remote": {
+    "versionCode": 1,
+    "versionName": "1.0.0-alpha1",
+    "apk": "mEvolved-1.0.0-alpha1.apk",
+    "notes": {
+      "sr": "Prva verzija.",
+      "en": "First version."
     }
   }
 }

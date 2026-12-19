@@ -91,7 +91,8 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             com.maverick.launcher.remote.RemoteServer.actions.collect { a ->
                 if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) runRemote(a)
-                else {
+                // Izbor linka ima smisla samo dok je prozor sa linkovima na ekranu.
+                else if (a !is com.maverick.launcher.remote.RemoteAction.Link) {
                     if (pendingSearch == null && pendingAction == null) com.maverick.launcher.remote.RemoteServer.pressHome()
                     pendingAction = a
                 }
@@ -102,9 +103,15 @@ class MainActivity : ComponentActivity() {
             viewModel.settings.collect { com.maverick.launcher.remote.RemoteServer.setLanguage(if (it.language == com.maverick.launcher.data.Language.SR) "sr" else "en") }
         }
         lifecycleScope.launch {
-            kotlinx.coroutines.flow.combine(viewModel.searchQuery, viewModel.searchResults, viewModel.searching) { q, r, busy -> Triple(q, r, busy) }
+            kotlinx.coroutines.flow.combine(viewModel.searchQuery, viewModel.searchResults, viewModel.searching, viewModel.searchKind) { q, r, busy, kind ->
+                { com.maverick.launcher.remote.remoteResultsJson(q, r, busy, kind) { needsLink(it.item, it.source) } }
+            }
                 .debounce(150)
-                .collect { (q, results, busy) -> com.maverick.launcher.remote.RemoteServer.publishResults(com.maverick.launcher.remote.remoteResultsJson(q, results, busy)) }
+                .collect { json -> com.maverick.launcher.remote.RemoteServer.publishResults(json()) }
+        }
+        // Prozor sa dodacima i linkovima se vidi i bira i na telefonu.
+        lifecycleScope.launch {
+            viewModel.streams.debounce(60).collect { com.maverick.launcher.remote.RemoteServer.publishStreams(com.maverick.launcher.remote.remoteStreamsJson(it)) }
         }
 
         setContent {
@@ -306,7 +313,9 @@ class MainActivity : ComponentActivity() {
     private fun runRemote(a: com.maverick.launcher.remote.RemoteAction) {
         when (a) {
             is com.maverick.launcher.remote.RemoteAction.Open -> when (a.section) {
-                "tv" -> viewModel.remoteMediaTab(com.maverick.launcher.data.MediaTab.LIVE)
+                // TV aplikacija na profilu iz podesavanja; "live" = sekcija TV uzivo u launcheru.
+                "tv" -> openTvFromRemote()
+                "live" -> viewModel.remoteMediaTab(com.maverick.launcher.data.MediaTab.LIVE)
                 "cinema" -> viewModel.remoteMediaTab(viewModel.mediaTab.value.takeIf { it != com.maverick.launcher.data.MediaTab.LIVE } ?: com.maverick.launcher.data.MediaTab.MOVIES)
                 "music" -> { viewModel.closeDock(); viewModel.openMusic(::launch) }
                 "movies" -> viewModel.remoteMediaTab(com.maverick.launcher.data.MediaTab.MOVIES)
@@ -315,6 +324,7 @@ class MainActivity : ComponentActivity() {
                 "recent", "playlists", "genres" -> viewModel.remoteMusicJump(a.section)
                 "optimize" -> optimizeNow()
             }
+            is com.maverick.launcher.remote.RemoteAction.Link -> viewModel.remoteLink(a)?.let(::playLink)
             is com.maverick.launcher.remote.RemoteAction.OpenResult -> {
                 val r = viewModel.searchResults.value.firstOrNull { "${it.item.id}-${it.source.id}" == a.key } ?: return
                 when {
@@ -389,6 +399,13 @@ class MainActivity : ComponentActivity() {
             }
         }
         return super.dispatchKeyEvent(event)
+    }
+
+    private fun openTvFromRemote() {
+        viewModel.closeStreams()
+        val pkg = viewModel.tvPackage()
+        val app = viewModel.apps.value.firstOrNull { it.packageName == pkg }
+        if (app == null) { toast(texts.noTvApp); viewModel.pickTvApp() } else launch(app)
     }
 
     private fun launch(app: AppInfo) {

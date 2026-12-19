@@ -1,5 +1,10 @@
 # Changelog
 
+## mEvolved 1.0.0-alpha1 (phone remote) and launcher 1.0.0-alpha5
+- New phone remote: the look of Maverick Remote, with the sections TV / Movies / Series / Tube.
+- TV opens the TV app on the profile chosen in the launcher; hold it for the live TV section.
+- Search has the tabs Movies / Series / Tube. Season, episode, addon and link are chosen on the phone.
+
 ## 1.0.0-alpha4
 - Optimize no longer stops the TV app, Stremio and the YouTube app, so the next channel or film does not wait for them to start again.
 - Choosing another channel while the TV app is already running opens the right channel, also when the same show is on several channels.
