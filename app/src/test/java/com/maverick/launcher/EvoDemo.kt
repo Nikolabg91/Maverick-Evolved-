@@ -11,7 +11,6 @@ import com.maverick.launcher.data.GuideProgram
 import com.maverick.launcher.data.MediaFeed
 import com.maverick.launcher.data.Provider
 import com.maverick.launcher.data.Providers
-import com.maverick.launcher.data.Shelf
 import com.maverick.launcher.data.StreamAddon
 import com.maverick.launcher.data.StreamLink
 import com.maverick.launcher.data.TvGuide

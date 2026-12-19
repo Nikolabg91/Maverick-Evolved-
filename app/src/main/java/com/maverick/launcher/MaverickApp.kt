@@ -22,6 +22,7 @@ class MaverickApp : Application(), ImageLoaderFactory {
         com.maverick.launcher.data.AotCompile.start(this)
     }
 
+    // Coil sam prazni memoriju kad je sistemu potrebna (onTrimMemory); na samo sakrivanje launchera slike ostaju, pa je povratak trenutan.
     override fun newImageLoader(): ImageLoader = ImageLoader.Builder(this)
         .memoryCache { MemoryCache.Builder(this).maxSizePercent(0.10).build() }
         .diskCache { DiskCache.Builder().directory(cacheDir.resolve("images")).maxSizeBytes(150L * 1024 * 1024).build() }
@@ -29,10 +30,4 @@ class MaverickApp : Application(), ImageLoaderFactory {
         .crossfade(false)
         .respectCacheHeaders(false)
         .build()
-
-    /** Kad launcher nije vidljiv (korisnik je u drugoj aplikaciji), oslobodi slike iz RAM-a; na disku ostaju. */
-    override fun onTrimMemory(level: Int) {
-        super.onTrimMemory(level)
-        if (level >= TRIM_MEMORY_UI_HIDDEN) coil.Coil.imageLoader(this).memoryCache?.clear()
-    }
 }

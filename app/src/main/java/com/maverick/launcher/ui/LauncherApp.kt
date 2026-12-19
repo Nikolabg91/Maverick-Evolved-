@@ -4,7 +4,6 @@ import androidx.compose.animation.AnimatedContent
 import com.maverick.launcher.ui.screens.leftEdgeBack
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -22,15 +21,14 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
 import com.maverick.launcher.data.DockMode
 import com.maverick.launcher.data.DockButton
@@ -43,8 +41,6 @@ import com.maverick.launcher.ui.components.IconPickerDialog
 import com.maverick.launcher.ui.components.PinDialog
 import com.maverick.launcher.ui.components.AppPickerDialog
 import com.maverick.launcher.ui.components.LocalStatusBar
-import com.maverick.launcher.ui.components.LocalHeaderBackground
-import com.maverick.launcher.ui.components.headerColor
 import com.maverick.launcher.ui.components.LocalAnimatedScope
 import com.maverick.launcher.ui.components.LocalSharedTransitionScope
 import com.maverick.launcher.ui.components.launcherBackground
@@ -55,15 +51,10 @@ import com.maverick.launcher.ui.screens.SearchScreen
 import com.maverick.launcher.ui.screens.settings.AppearanceSettingsScreen
 import com.maverick.launcher.ui.screens.settings.AppsSettingsScreen
 import com.maverick.launcher.ui.screens.settings.GeneralSettingsScreen
-import com.maverick.launcher.ui.screens.settings.LanguageSettingsScreen
 import com.maverick.launcher.ui.screens.settings.ProfileSettingsScreen
 import com.maverick.launcher.ui.screens.settings.SettingsScreen
 import com.maverick.launcher.ui.i18n.LocalStrings
-import androidx.compose.animation.Crossfade
-import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import coil.compose.AsyncImage
 import com.maverick.launcher.ui.theme.Accents
 
 private const val DEFAULT_DOCK_APPS = 5
@@ -145,20 +136,22 @@ fun LauncherApp(state: LauncherUiState, actions: LauncherActions) {
 
     CompositionLocalProvider(
         LocalStatusBar provides state.settings.status,
-        com.maverick.launcher.ui.components.LocalSurfaceStyle provides state.settings.homeLayout,
-        LocalHeaderBackground provides state.settings.gradient.headerColor(),
+        com.maverick.launcher.ui.components.LocalSurfaceStyle provides state.settings.theme,
+        com.maverick.launcher.ui.theme.LocalAccent provides if (state.settings.theme == com.maverick.launcher.data.LauncherTheme.NEON) com.maverick.launcher.ui.components.Neon.Cyan else Accents.Media,
     ) {
     Box(
         Modifier
             .fillMaxSize()
-            .launcherBackground(state.settings.gradient),
+            .launcherBackground(state.settings.theme, state.settings.gradient),
     ) {
         // Otvoren dock gura ceo ekran udesno, tacno za sirinu docka; stalno otvoren dock suzi ekran.
         val always = dockShown && mode == DockMode.ALWAYS
         val shift by androidx.compose.animation.core.animateFloatAsState(if (dockShown && !always) 1f else 0f, tween(320, easing = androidx.compose.animation.core.FastOutSlowInEasing), label = "dockShift")
         val push = com.maverick.launcher.ui.components.dockWidth(state.dockSettings.size, navEntries.size + appEntries.size)
         // Iza staklenog prozora sadrzaj je zamucen (Android 12+; na starijim samo zatamnjen).
-        SharedTransitionLayout(Modifier.fillMaxSize().then(if (state.streamWindow != null) Modifier.blur(22.dp) else Modifier).padding(start = if (always) 96.dp else 0.dp).graphicsLayer { translationX = shift * push.toPx(); alpha = 1f - 0.35f * shift }) {
+        SharedTransitionLayout(Modifier.fillMaxSize().then(if (state.streamWindow != null) Modifier.blur(22.dp) else Modifier).padding(start = if (always) 96.dp else 0.dp).graphicsLayer { translationX = shift * push.toPx() }
+            // Zatamnjenje preko sadrzaja umesto providnosti: providnost bi trazila jos jedan sloj velicine ekrana.
+            .drawWithContent { drawContent(); if (shift > 0f) drawRect(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.35f * shift)) }) {
             CompositionLocalProvider(LocalSharedTransitionScope provides this) {
                 AnimatedContent(
                     targetState = state.screen,
@@ -178,7 +171,6 @@ fun LauncherApp(state: LauncherUiState, actions: LauncherActions) {
                             Screen.SET_PROFILE -> ProfileSettingsScreen(state, actions, contentFocus)
                             Screen.SET_APPEARANCE -> AppearanceSettingsScreen(state, actions, contentFocus)
                             Screen.SET_APPS -> AppsSettingsScreen(state, actions, contentFocus)
-                            Screen.SET_LANGUAGE -> LanguageSettingsScreen(state, actions, contentFocus)
                             Screen.APPS -> AppsScreen(state.apps, contentFocus, actions.launchApp)
                         }
                         }

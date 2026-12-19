@@ -2,6 +2,17 @@
 
 package com.maverick.launcher.ui.screens
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.Dispatchers
+import coil.imageLoader
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -25,9 +36,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.runtime.Composable
@@ -40,16 +48,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -63,20 +67,17 @@ import com.maverick.launcher.data.ContentType
 import com.maverick.launcher.data.MediaTab
 import com.maverick.launcher.data.Shelf
 import com.maverick.launcher.data.StreamingService
+import com.maverick.launcher.ui.theme.LocalAccent
 import com.maverick.launcher.ui.LauncherActions
 import com.maverick.launcher.ui.LauncherUiState
 import com.maverick.launcher.ui.Screen
-import com.maverick.launcher.ui.components.Artwork
 import com.maverick.launcher.ui.components.EvoCard
 import com.maverick.launcher.ui.components.EvoTopBar
 import com.maverick.launcher.ui.components.GlassBubble
 import com.maverick.launcher.ui.components.GlassTabs
-import com.maverick.launcher.ui.components.LocalHeaderBackground
 import com.maverick.launcher.ui.components.OriginBadge
 import com.maverick.launcher.ui.components.Progress
-import com.maverick.launcher.ui.components.drawArtwork
 import com.maverick.launcher.ui.components.genreLabel
-import com.maverick.launcher.ui.components.topFade
 import com.maverick.launcher.ui.i18n.LocalStrings
 import com.maverick.launcher.ui.i18n.Strings
 import com.maverick.launcher.ui.theme.Accents
@@ -100,20 +101,23 @@ fun MediaScreen(state: LauncherUiState, actions: LauncherActions, focusEnabled: 
     val serviceFocus = remember { FocusRequester() }
     val searchFocus = remember { FocusRequester() }
     val withServices = tab == MediaTab.MOVIES || tab == MediaTab.SERIES
-    val shelves = shelvesFor(state, strings)
+    val shelves = remember(feed, tab, state.service, state.myList, strings) { shelvesFor(state, strings) }
 
     // Povratak iz pretrage / podesavanja: fokus ostaje na tom dugmetu (samo prvi put).
     val settingsFocus = remember { FocusRequester() }
     var cameFrom by remember { mutableStateOf(FocusMemory[Screen.MEDIA.name].also { FocusMemory[Screen.MEDIA.name] = null }) }
     LaunchedEffect(Unit) { repeat(3) { withFrameNanos { } }; cameFrom = null }
     // Kartica na kojoj je bio fokus pre docka / prozora: tu se i vraca.
-    var lastCard by remember(tab, state.service) { mutableStateOf<String?>(null) }
+    // Obican drzac (ne Compose stanje): pomeranje fokusa ne sme ponovo da slaze ceo ekran.
+    val lastCard = remember(tab, state.service) { arrayOfNulls<String>(1) }
+    // Kartica dobija oznaku "vrati se ovde" tek kad ekran izgubi fokus.
+    val returnTo = remember(focusEnabled, tab, state.service, shelves) { lastCard[0] }
     val lastFocus = remember { FocusRequester() }
     val restore = when {
         cameFrom == "search" -> searchFocus
         cameFrom == "settings" -> settingsFocus
         shelves.isEmpty() -> tabsFocus
-        shelves.withIndex().any { (i, s) -> s.items.any { "$i/${it.id}" == lastCard } } -> lastFocus
+        shelves.withIndex().any { (i, s) -> s.items.any { "$i/${it.id}" == returnTo } } -> lastFocus
         else -> firstCard
     }
     // Promena taba ne otima fokus iz menija; sadrzaj ga dobija samo na pocetku i posle docka / prozora.
@@ -125,11 +129,10 @@ fun MediaScreen(state: LauncherUiState, actions: LauncherActions, focusEnabled: 
     }
 
     // Istaknuti naslov kasni malo za fokusom, da brzo listanje ne ucitava svaku veliku sliku.
-    val all = shelves.flatMap { it.items }
-    var focusedId by remember(tab, state.service) { mutableStateOf<String?>(null) }
+    val focusedId = remember(tab, state.service) { mutableStateOf<String?>(null) }
     var heroId by remember(tab, state.service) { mutableStateOf<String?>(null) }
-    LaunchedEffect(focusedId) { if (focusedId != null) { kotlinx.coroutines.delay(220); heroId = focusedId } }
-    val hero = all.firstOrNull { it.id == heroId } ?: all.firstOrNull()
+    LaunchedEffect(focusedId) { snapshotFlow { focusedId.value }.collectLatest { if (it != null) { kotlinx.coroutines.delay(220); heroId = it } } }
+    val hero = remember(shelves, heroId) { shelves.firstNotNullOfOrNull { s -> s.items.firstOrNull { it.id == heroId } } ?: shelves.firstOrNull()?.items?.firstOrNull() }
 
     LaunchedEffect(hero?.id) { hero?.let(actions.loadDetails) }
 
@@ -152,7 +155,7 @@ fun MediaScreen(state: LauncherUiState, actions: LauncherActions, focusEnabled: 
                     onSelect = { actions.selectMediaTab(MediaTab.entries[it]) },
                     focusEnabled = focusEnabled,
                     selectedRequester = tabsFocus,
-                    accent = Accents.Media,
+                    accent = LocalAccent.current,
                     modifier = Modifier.trackFocus { tabHasFocus = it },
                 )
                 Spacer(Modifier.width(8.dp))
@@ -169,7 +172,7 @@ fun MediaScreen(state: LauncherUiState, actions: LauncherActions, focusEnabled: 
                     onSelect = { actions.selectService(if (it == 0) null else services[it - 1]) },
                     focusEnabled = focusEnabled,
                     selectedRequester = serviceFocus,
-                    accent = Accents.Media,
+                    accent = LocalAccent.current,
                     compact = true,
                     logos = listOf(null) + services.map { com.maverick.launcher.ui.components.serviceLogo(it.provider) },
                     modifier = Modifier.focusProperties { up = tabsFocus }.trackFocus { tabHasFocus = it },
@@ -206,7 +209,7 @@ fun MediaScreen(state: LauncherUiState, actions: LauncherActions, focusEnabled: 
             val rowSpec = LocalBringIntoViewSpec.current
             CompositionLocalProvider(LocalBringIntoViewSpec provides pin) {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize().topFade(LocalHeaderBackground.current, 6.dp),
+                    modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(bottom = 70.dp),
                 ) {
                     itemsIndexed(shelves, key = { i, s -> "$i-${s.title}" }) { i, shelf ->
@@ -214,11 +217,11 @@ fun MediaScreen(state: LauncherUiState, actions: LauncherActions, focusEnabled: 
                             ShelfRow(
                                 shelf, focusEnabled, actions,
                                 firstFocus = if (i == 0) firstCard else null,
-                                lastId = lastCard?.takeIf { it.substringBefore('/') == "$i" }?.substringAfter('/'), lastFocus = lastFocus,
+                                lastId = returnTo?.takeIf { it.substringBefore('/') == "$i" }?.substringAfter('/'), lastFocus = lastFocus,
                                 up = if (i == 0) topMenu else null,
                                 highlightFirst = i == 0,
                                 // Isti naslov moze biti na vise polica: pamti se i polica.
-                                onFocused = { lastCard = "$i/${it.id}"; focusedId = it.id },
+                                onFocused = { lastCard[0] = "$i/${it.id}"; focusedId.value = it.id },
                             )
                         }
                     }
@@ -256,25 +259,54 @@ private fun shelvesFor(state: LauncherUiState, s: Strings): List<Shelf> = buildL
     }
 }.map { it.copy(items = it.items.distinctBy(ContentItem::id)) }
 
-/** Velika slika istaknutog naslova, prelivena u pozadinu levo i dole. */
+/**
+ * Velika slika istaknutog naslova, prelivena u pozadinu levo i dole. Preliv se jednom upise u samu sliku ([heroFade]),
+ * pa GPU crta jednu teksturu umesto sloja sa dve maske preko 1920x800 u svakom kadru. Stara slika ostaje dok nova ne stigne.
+ */
 @Composable
 private fun HeroArt(item: ContentItem?) {
     if (item == null) return
-    Crossfade(item, animationSpec = tween(450), label = "hero", modifier = Modifier.fillMaxWidth().height(400.dp)) { shown ->
-        Box(
-            Modifier
-                .fillMaxSize()
-                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                .drawWithContent {
-                    drawContent()
-                    drawRect(Brush.horizontalGradient(0.16f to Color.Black.copy(alpha = 0.10f), 0.62f to Color.Black, startX = 0f, endX = size.width), blendMode = BlendMode.DstIn)
-                    drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.26f), 0.17f to Color.Black.copy(alpha = 0.38f), 0.34f to Color.Black.copy(alpha = 0.95f), 0.6f to Color.Black.copy(alpha = 0.9f), 1f to Color.Transparent), blendMode = BlendMode.DstIn)
-                },
-        ) {
-            Box(Modifier.fillMaxSize().drawWithContent { drawArtwork(shown) })
-            Artwork(shown, Modifier.fillMaxSize())
-        }
+    val context = LocalContext.current
+    val preview = if (LocalInspectionMode.current) com.maverick.launcher.ui.components.LocalPreviewArt.current(item) else null
+    var art by remember { mutableStateOf<ImageBitmap?>(null) }
+    if (preview != null) art = remember(preview) { heroFade(preview.asAndroidBitmap()).asImageBitmap() }
+    else LaunchedEffect(item.imageUrl) {
+        val url = item.imageUrl
+        if (url == null) { art = null; return@LaunchedEffect }
+        val request = coil.request.ImageRequest.Builder(context).data(url).size(HERO_W, HERO_H).scale(coil.size.Scale.FILL)
+            .allowHardware(false).memoryCachePolicy(coil.request.CachePolicy.DISABLED).build()
+        val image = context.imageLoader.execute(request).drawable as? android.graphics.drawable.BitmapDrawable
+        art = image?.let { withContext(Dispatchers.Default) { heroFade(it.bitmap).asImageBitmap() } }
     }
+    Crossfade(art, animationSpec = tween(350), label = "hero", modifier = Modifier.fillMaxWidth().height(400.dp)) { shown ->
+        if (shown != null) androidx.compose.foundation.Image(shown, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
+    }
+}
+
+private const val HERO_W = 1280
+private const val HERO_H = 533
+
+/** Isecanje na oblik gornjeg dela ekrana + providnost ulevo, ispod menija i na dnu. */
+private fun heroFade(src: android.graphics.Bitmap): android.graphics.Bitmap {
+    val out = android.graphics.Bitmap.createBitmap(HERO_W, HERO_H, android.graphics.Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(out)
+    val scale = maxOf(HERO_W / src.width.toFloat(), HERO_H / src.height.toFloat())
+    val matrix = android.graphics.Matrix().apply {
+        setScale(scale, scale)
+        postTranslate((HERO_W - src.width * scale) / 2f, (HERO_H - src.height * scale) / 2f)
+    }
+    canvas.drawBitmap(src, matrix, android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
+    fun mask(x: Float, y: Float, stops: FloatArray, alphas: FloatArray) = canvas.drawRect(
+        0f, 0f, HERO_W.toFloat(), HERO_H.toFloat(),
+        android.graphics.Paint().apply {
+            shader = android.graphics.LinearGradient(0f, 0f, x, y, IntArray(alphas.size) { (alphas[it] * 255).toInt() shl 24 }, stops, android.graphics.Shader.TileMode.CLAMP)
+            xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN)
+            isDither = true
+        },
+    )
+    mask(HERO_W.toFloat(), 0f, floatArrayOf(0.16f, 0.62f), floatArrayOf(0.10f, 1f))
+    mask(0f, HERO_H.toFloat(), floatArrayOf(0f, 0.17f, 0.34f, 0.6f, 1f), floatArrayOf(0.26f, 0.38f, 0.95f, 0.9f, 0f))
+    return out
 }
 
 /** Ostrvo sa informacijama o naslovu u fokusu. Nema dugmadi: OK na kartici pusta, dugi OK dodaje na listu. */
@@ -330,7 +362,7 @@ private fun HeroPanel(item: ContentItem?, state: LauncherUiState, modifier: Modi
         item.progress?.let { Progress(it, Modifier.padding(top = 6.dp)) }
         if (live || title) {
             val on = if (live) item.channelId in state.favoriteChannels else state.myList.any { it.id == item.id }
-            Text(s.evo.holdOk(on), Modifier.padding(top = 6.dp), color = if (on) Accents.Media else Color.White.copy(alpha = 0.45f), fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1)
+            Text(s.evo.holdOk(on), Modifier.padding(top = 6.dp), color = if (on) LocalAccent.current else Color.White.copy(alpha = 0.45f), fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1)
         }
     }
 }

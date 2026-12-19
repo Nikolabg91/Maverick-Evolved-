@@ -26,7 +26,6 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 
 /**
  * Tema "Neon" (cyber): tamni neumorfni paneli sa zakosenim uglovima, neonski uglovi
@@ -43,7 +42,6 @@ object Neon {
     val BodyTop = Color(0xFF45484F)
     val BodyMid = Color(0xFF2C2F35)
     val BodyBottom = Color(0xFF1B1D21)
-    val Dim = Color(0xFF8A909C)
 
     /** Boja po kljucu (sekcija / dugme trake). */
     fun forKey(key: String): Color = when (key) {
@@ -94,14 +92,6 @@ fun Path.chamfer(l: Float, t: Float, r: Float, b: Float, c: Float): Path {
     reset()
     moveTo(l + c, t); lineTo(r - c, t); lineTo(r, t + c); lineTo(r, b - c)
     lineTo(r - c, b); lineTo(l + c, b); lineTo(l, b - c); lineTo(l, t + c); close()
-    return this
-}
-
-/** Traka sa siljatim krajevima (kao na referenci). */
-fun Path.hexBar(l: Float, t: Float, r: Float, b: Float, c: Float): Path {
-    reset()
-    val m = (t + b) / 2f
-    moveTo(l + c, t); lineTo(r - c, t); lineTo(r, m); lineTo(r - c, b); lineTo(l + c, b); lineTo(l, m); close()
     return this
 }
 

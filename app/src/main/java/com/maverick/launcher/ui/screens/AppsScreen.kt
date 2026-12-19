@@ -16,9 +16,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -29,7 +27,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.maverick.launcher.ui.components.topFade
-import com.maverick.launcher.ui.components.LocalHeaderBackground
 import androidx.tv.material3.Border
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
@@ -53,7 +50,7 @@ fun AppsScreen(apps: List<AppInfo>, focusEnabled: Boolean, onLaunch: (AppInfo) -
     Column(Modifier.fillMaxSize()) {
     SectionHeader(screen = Screen.APPS, trailing = { LiveClock() })
     LazyVerticalGrid(
-        modifier = Modifier.topFade(LocalHeaderBackground.current, 28.dp),
+        modifier = Modifier.topFade(28.dp),
         columns = GridCells.Fixed(5),
         horizontalArrangement = Arrangement.spacedBy(20.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),

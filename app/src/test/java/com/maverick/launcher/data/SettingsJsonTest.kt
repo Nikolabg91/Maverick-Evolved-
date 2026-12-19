@@ -7,10 +7,10 @@ import org.junit.Test
 class SettingsJsonTest {
     private val custom = LauncherSettings(
         language = Language.EN,
-        dock = DockSettings(DockMode.ALWAYS, false, listOf("a.b", "c.d"), setOf(DockButton.REMOTE, DockButton.OPTIMIZE), DockSize.LARGE, DockAnimation.SWIRL),
-        gradient = GradientPreset.CYBER,
-        homeLayout = HomeLayout.NEON,
-        status = StatusBarSettings(network = false, battery = false, qr = false, clockStyle = ClockStyle.SEGMENT, clockSize = ClockSize.XLARGE),
+        dock = DockSettings(DockMode.ALWAYS, false, listOf("a.b", "c.d"), setOf(DockButton.REMOTE, DockButton.OPTIMIZE), DockSize.LARGE),
+        gradient = GradientPreset.OCEAN,
+        theme = LauncherTheme.NEON,
+        status = StatusBarSettings(network = false, battery = false, clockStyle = ClockStyle.SEGMENT, clockSize = ClockSize.LARGE),
         iconPack = "pack.icons",
         customIcons = mapOf("a.b" to "pack:x"),
         tvApp = "tv.app",
@@ -22,7 +22,6 @@ class SettingsJsonTest {
         feedExcluded = setOf("f1"),
         searchExcluded = setOf("s1", "s2"),
         overrideHome = true,
-        skipStockLauncher = true,
         autoOptimize = false,
     )
 
@@ -57,9 +56,23 @@ class SettingsJsonTest {
         val s = SettingsJson.parseSettings("""{"dock":{"mode":"OFF","size":"HUGE"},"homeLayout":"TILES","language":"KLINGON_XX","status":{"clockStyle":"NOPE"}}""")
         assertEquals(DockMode.ON_DEMAND, s.dock.mode)
         assertEquals(DockSize.MEDIUM, s.dock.size)
-        assertEquals(HomeLayout.BUBBLES, s.homeLayout)
+        assertEquals(LauncherTheme.BUBBLES, s.theme)
         assertEquals(Language.SR, s.language)
-        assertEquals(ClockStyle.GLASS, s.status.clockStyle)
+        assertEquals(ClockStyle.CLASSIC, s.status.clockStyle)
+    }
+
+    /** Podesavanja sa TV-a pre 1.0.0-alpha3: klizna traka, Cyber pozadina, stakleni sat, vrtlog, QR dugme. */
+    @Test
+    fun settingsFromAlpha2KeepEverythingThatStillExists() {
+        val s = SettingsJson.parseSettings(
+            """{"language":"EN","gradient":"CYBER","homeLayout":"SLIDER","tvApp":"a.b","overrideHome":true,"skipStockLauncher":true,
+                "dock":{"apps":["x.y"],"size":"LARGE","animation":"SWIRL"},"status":{"qr":false,"date":false,"clockStyle":"OUTLINE","clockSize":"XLARGE"}}""",
+        )
+        assertEquals(
+            LauncherSettings(language = Language.EN, tvApp = "a.b", overrideHome = true, dock = DockSettings(apps = listOf("x.y"), size = DockSize.LARGE), status = StatusBarSettings(date = false)),
+            s,
+        )
+        assertEquals(LauncherTheme.NEON, SettingsJson.parseSettings("""{"homeLayout":"NEON"}""").theme)
     }
 
     @Test
@@ -68,7 +81,6 @@ class SettingsJsonTest {
         val s = SettingsJson.parseSettings("""{"language":"EN","status":{"clock":false}}""")
         assertEquals(Language.EN, s.language)
         assertEquals(false, s.status.clock)
-        assertEquals(true, s.status.qr)
         assertEquals(DockSettings().buttons, s.dock.buttons)
         assertEquals(null, s.musicFeedApps)
     }

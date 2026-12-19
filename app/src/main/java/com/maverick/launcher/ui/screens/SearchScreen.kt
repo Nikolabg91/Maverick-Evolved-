@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -38,7 +37,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -52,8 +50,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.maverick.launcher.ui.theme.LocalAccent
 import com.maverick.launcher.ui.components.topFade
-import com.maverick.launcher.ui.components.LocalHeaderBackground
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
@@ -71,7 +69,6 @@ import com.maverick.launcher.ui.components.GlassPill
 import com.maverick.launcher.ui.components.LiveClock
 import com.maverick.launcher.ui.components.OriginBadge
 import com.maverick.launcher.ui.components.SectionHeader
-import com.maverick.launcher.ui.components.drawArtwork
 
 /** Pretraga kroz sve izvore; desno se vidi aplikacija u kojoj bi se naslov pokrenuo. */
 @Composable
@@ -103,12 +100,12 @@ fun SearchScreen(state: LauncherUiState, actions: LauncherActions, focusEnabled:
                 selected = state.searchKind.ordinal.takeIf { state.searchKind != SearchKind.ALL } ?: -1,
                 onSelect = { actions.pickSearchKind(SearchKind.entries[it]) },
                 focusEnabled = focusEnabled,
-                accent = com.maverick.launcher.ui.theme.Accents.Media,
+                accent = LocalAccent.current,
                 compact = true,
             )
         }
         LazyColumn(
-            modifier = Modifier.fillMaxSize().topFade(LocalHeaderBackground.current, 20.dp),
+            modifier = Modifier.fillMaxSize().topFade(20.dp),
             contentPadding = PaddingValues(start = 48.dp, end = 48.dp, top = 14.dp, bottom = 110.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -228,7 +225,7 @@ private fun SearchResultRow(group: ResultGroup, focusEnabled: Boolean, extra: Mo
                 Modifier
                     .size(width = 112.dp, height = 63.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .drawBehind { drawArtwork(item) },
+                    ,
                 contentAlignment = Alignment.Center,
             ) {
                 Artwork(item, Modifier.matchParentSize())

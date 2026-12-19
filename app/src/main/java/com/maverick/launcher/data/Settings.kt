@@ -32,12 +32,8 @@ enum class DockMode { ON_DEMAND, ALWAYS }
 /** Dugmici u traci (pored aplikacija). REMOTE = QR za daljinski na telefonu. */
 enum class DockButton { MUSIC, SETTINGS, OPTIMIZE, ALL_APPS, REMOTE }
 
-/** Izgled pocetnog ekrana. */
-/** NEON = tema "cyber neon": zakoseni paneli, neonski uglovi, neonska traka. */
-enum class HomeLayout { BUBBLES, SLIDER, NEON }
-
-/** Animacija otvaranja trake: balon (naduvavanje) ili vrtlog (portal iz strelice). */
-enum class DockAnimation { INFLATE, SWIRL }
+/** BUBBLES = stakleni mehurici na tamnom gradijentu; NEON = zakoseni paneli, neonski uglovi, svoja pozadina. */
+enum class LauncherTheme { BUBBLES, NEON }
 
 /** Velicina mehura u traci (dp). */
 enum class DockSize(val bubble: Int) { SMALL(52), MEDIUM(62), LARGE(74) }
@@ -49,14 +45,13 @@ data class DockSettings(
     val apps: List<String> = emptyList(),
     val buttons: Set<DockButton> = setOf(DockButton.MUSIC, DockButton.SETTINGS, DockButton.ALL_APPS, DockButton.REMOTE),
     val size: DockSize = DockSize.MEDIUM,
-    val animation: DockAnimation = DockAnimation.INFLATE,
 ) {
     companion object {
         const val MAX_APPS = 8
     }
 }
 
-/** Pozadina: samo izbor tamnog gradijenta (staticna, ne trosi resurse). */
+/** Pozadina teme Mehurici: izbor tamnog gradijenta (staticna, ne trosi resurse). */
 enum class GradientPreset(val top: Long, val bottom: Long) {
     GRAPHITE(0xFF1C1E21, 0xFF0E0F11),
     MIDNIGHT(0xFF141B2B, 0xFF080B12),
@@ -64,8 +59,6 @@ enum class GradientPreset(val top: Long, val bottom: Long) {
     FOREST(0xFF15211C, 0xFF09100D),
     EMBER(0xFF2A1A16, 0xFF110B0A),
     OCEAN(0xFF0E2C36, 0xFF061118),
-    /** Uz temu Neon: grafit sa blagom mrezom i cyan/magenta sjajem. */
-    CYBER(0xFF1E2126, 0xFF0B0C0E),
     /** Topla tamno braon (podrazumevana). */
     COCOA(0xFF1C140D, 0xFF0B0806),
 }
@@ -79,30 +72,28 @@ data class StatusBarSettings(
     val date: Boolean = true,
     val weather: Boolean = true,
     val location: Boolean = true,
-    /** QR dugme za daljinski na telefonu (pocetni ekran). */
-    val qr: Boolean = true,
-    val clockStyle: ClockStyle = ClockStyle.GLASS,
+    val clockStyle: ClockStyle = ClockStyle.CLASSIC,
     val clockSize: ClockSize = ClockSize.MEDIUM,
 )
 
-/** Izgled sata (Izgled -> Sat). */
-enum class ClockStyle { GLASS, DOTS, THIN, OUTLINE, BOLD, SEGMENT }
+/** Izgled sata (Izgled -> Sat i gornja traka); isti je na svim ekranima. */
+enum class ClockStyle { CLASSIC, THIN, BOLD, DOTS, SEGMENT }
 
 /** Velicina sata: mnozilac osnovne velicine. */
-enum class ClockSize(val scale: Float) { SMALL(0.8f), MEDIUM(1f), LARGE(1.25f), XLARGE(1.5f) }
+enum class ClockSize(val scale: Float) { SMALL(0.8f), MEDIUM(1f), LARGE(1.25f) }
 
 /** Podesavanja jednog profila (svaki profil ima svoja). */
 data class LauncherSettings(
     val language: Language = Language.SR,
     val dock: DockSettings = DockSettings(),
     val gradient: GradientPreset = GradientPreset.COCOA,
-    val homeLayout: HomeLayout = HomeLayout.BUBBLES,
+    val theme: LauncherTheme = LauncherTheme.BUBBLES,
     val status: StatusBarSettings = StatusBarSettings(),
     /** Paket icon pack-a ili null za originalne ikonice. */
     val iconPack: String? = null,
     /** Ikonica po aplikaciji: "banner" ili "pack:<paket icon pack-a>". */
     val customIcons: Map<String, String> = emptyMap(),
-    /** Aplikacija koju otvara mehur "TV" (bira se pri prvom otvaranju). */
+    /** Aplikacija u kojoj se otvaraju kanali sa "TV uzivo"; null = automatski EON. */
     val tvApp: String? = null,
     /** Profil kojim se ulazi u TV aplikaciju (EON); null = aplikacija pita. */
     val tvProfile: String? = null,
@@ -114,19 +105,17 @@ data class LauncherSettings(
     val youtubeApp: String? = null,
     /** "Nastavi da gledas": Android Watch Next + kanali tipa Continue Watching / History. */
     val feedWatchNext: Boolean = true,
-    /** Aplikacije iskljucene iz feed-a (podrazumevano su sve ukljucene). */
+    /** Aplikacije ciji se sadrzaj ne prikazuje u Filmovima i Serijama (podrazumevano su sve ukljucene). */
     val feedExcluded: Set<String> = emptySet(),
     /** Izvori iskljuceni iz pretrage. */
     val searchExcluded: Set<String> = emptySet(),
-    /** Accessibility servis: Home dugme uvek vodi na Maverick. */
+    /** Accessibility servis: Home uvek vodi na Maverick, a drugi launcher se odmah skloni sa ekrana. */
     val overrideHome: Boolean = false,
-    /** Accessibility servis: ako se pojavi sistemski launcher, odmah prebaci na Maverick. */
-    val skipStockLauncher: Boolean = false,
     /** Blaga automatska optimizacija memorije (samo pozadinski procesi, uz pritisak na memoriju). */
     val autoOptimize: Boolean = true,
 )
 
-data class Profile(val id: String, val name: String, val birthYear: Int? = null)
+data class Profile(val id: String, val name: String)
 
 /** Podaci uredjaja (zajednicki za sve profile). */
 data class DeviceState(
@@ -181,15 +170,15 @@ class SettingsRepository private constructor(context: Context) {
     }
 
     /** Novi profil krece od kopije trenutnih podesavanja i odmah postaje aktivan. */
-    fun addProfile(name: String, birthYear: Int?) {
-        val p = Profile(UUID.randomUUID().toString().take(8), name.trim().ifBlank { "Profil ${_profiles.value.size + 1}" }, birthYear)
+    fun addProfile(name: String) {
+        val p = Profile(UUID.randomUUID().toString().take(8), name.trim().ifBlank { "Profil ${_profiles.value.size + 1}" })
         prefs.edit().putString(KEY_SETTINGS + p.id, writeSettings(_settings.value).toString()).apply()
         saveProfiles(_profiles.value + p)
         switchProfile(p.id)
     }
 
-    fun editProfile(id: String, name: String, birthYear: Int?) =
-        saveProfiles(_profiles.value.map { if (it.id == id) it.copy(name = name, birthYear = birthYear) else it })
+    fun renameProfile(id: String, name: String) =
+        saveProfiles(_profiles.value.map { if (it.id == id) it.copy(name = name) else it })
 
     fun deleteProfile(id: String) {
         val rest = _profiles.value.filter { it.id != id }
@@ -207,7 +196,7 @@ class SettingsRepository private constructor(context: Context) {
     private fun saveProfiles(list: List<Profile>) {
         _profiles.value = list
         prefs.edit().putString(KEY_PROFILES, JSONArray(list.map { p ->
-            JSONObject().put("id", p.id).put("name", p.name).apply { p.birthYear?.let { put("birthYear", it) } }
+            JSONObject().put("id", p.id).put("name", p.name)
         }).toString()).apply()
     }
 
@@ -215,7 +204,7 @@ class SettingsRepository private constructor(context: Context) {
         val a = JSONArray(prefs.getString(KEY_PROFILES, null) ?: return emptyList())
         (0 until a.length()).map { i ->
             val o = a.getJSONObject(i)
-            Profile(o.getString("id"), o.getString("name"), if (o.has("birthYear")) o.getInt("birthYear") else null)
+            Profile(o.getString("id"), o.getString("name"))
         }
     }.getOrDefault(emptyList())
 
@@ -267,10 +256,10 @@ internal object SettingsJson {
                 buttons = if (d.has("buttons")) d.optJSONArray("buttons").strings().mapNotNull { n -> runCatching { DockButton.valueOf(n) }.getOrNull() }.toSet()
                 else DockSettings().buttons,
                 size = enumOr(d.optString("size"), DockSize.MEDIUM),
-                animation = enumOr(d.optString("animation"), DockAnimation.INFLATE),
             ),
             gradient = enumOr(o.optString("gradient"), GradientPreset.COCOA),
-            homeLayout = enumOr(o.optString("homeLayout"), HomeLayout.BUBBLES),
+            // Kljuc je ostao iz prvih verzija; uklonjeni izgledi (SLIDER, BLOB, TILES) se citaju kao Mehurici.
+            theme = enumOr(o.optString("homeLayout"), LauncherTheme.BUBBLES),
             status = StatusBarSettings(
                 network = st.optBoolean("network", true),
                 bluetooth = st.optBoolean("bluetooth", true),
@@ -279,8 +268,7 @@ internal object SettingsJson {
                 date = st.optBoolean("date", true),
                 weather = st.optBoolean("weather", true),
                 location = st.optBoolean("location", true),
-                qr = st.optBoolean("qr", true),
-                clockStyle = enumOr(st.optString("clockStyle"), ClockStyle.GLASS),
+                clockStyle = enumOr(st.optString("clockStyle"), ClockStyle.CLASSIC),
                 clockSize = enumOr(st.optString("clockSize"), ClockSize.MEDIUM),
             ),
             iconPack = o.optString("iconPack").ifBlank { null },
@@ -294,7 +282,6 @@ internal object SettingsJson {
             feedExcluded = o.optJSONArray("feedExcluded").strings().toSet(),
             searchExcluded = o.optJSONArray("searchExcluded").strings().toSet(),
             overrideHome = o.optBoolean("overrideHome", false),
-            skipStockLauncher = o.optBoolean("skipStockLauncher", false),
             autoOptimize = o.optBoolean("autoOptimize", true),
         )
     }.getOrDefault(LauncherSettings())
@@ -307,14 +294,13 @@ internal object SettingsJson {
             put("apps", JSONArray(s.dock.apps))
             put("buttons", JSONArray(s.dock.buttons.map { it.name }))
             put("size", s.dock.size.name)
-            put("animation", s.dock.animation.name)
         })
         put("gradient", s.gradient.name)
-        put("homeLayout", s.homeLayout.name)
+        put("homeLayout", s.theme.name)
         put("status", JSONObject().apply {
             put("network", s.status.network); put("bluetooth", s.status.bluetooth); put("battery", s.status.battery)
             put("clock", s.status.clock); put("date", s.status.date); put("weather", s.status.weather); put("location", s.status.location)
-            put("qr", s.status.qr); put("clockStyle", s.status.clockStyle.name); put("clockSize", s.status.clockSize.name)
+            put("clockStyle", s.status.clockStyle.name); put("clockSize", s.status.clockSize.name)
         })
         put("iconPack", s.iconPack ?: "")
         put("customIcons", JSONObject(s.customIcons))
@@ -327,7 +313,6 @@ internal object SettingsJson {
         put("feedExcluded", JSONArray(s.feedExcluded.toList()))
         put("searchExcluded", JSONArray(s.searchExcluded.toList()))
         put("overrideHome", s.overrideHome)
-        put("skipStockLauncher", s.skipStockLauncher)
         put("autoOptimize", s.autoOptimize)
     }
 

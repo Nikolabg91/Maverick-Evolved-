@@ -1,30 +1,24 @@
 package com.maverick.launcher.ui.components
 
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import com.maverick.launcher.data.GradientPreset
+import com.maverick.launcher.data.LauncherTheme
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-
-/** Boja pozadine na visini zaglavlja (za meki prelaz liste ispod zaglavlja). */
-val LocalHeaderBackground = staticCompositionLocalOf { Color(0xFF1A1C1F) }
-
-fun GradientPreset.headerColor(): Color = lerp(Color(top), Color(bottom), 0.2f)
 
 /**
  * Staticna tamna pozadina izabranog gradijenta sa par mekih belih odsjaja.
  * Cetke se prave jednom po velicini (drawWithCache), pa crtanje skoro nista ne kosta.
  */
-fun Modifier.launcherBackground(preset: GradientPreset = GradientPreset.COCOA): Modifier =
-    if (preset == GradientPreset.CYBER) cyberBackground() else drawWithCache {
+fun Modifier.launcherBackground(theme: LauncherTheme, preset: GradientPreset): Modifier =
+    if (theme == LauncherTheme.NEON) cyberBackground() else drawWithCache {
     val w = size.width
     val h = size.height
     val base = Brush.verticalGradient(listOf(Color(preset.top), Color(preset.bottom)))
@@ -80,8 +74,7 @@ private fun Modifier.cyberBackground(): Modifier = drawWithCache {
  * Meki prelaz na vrhu liste: sadrzaj koji ode gore postepeno postaje providan (alfa maska),
  * pa se kroz njega vidi prava pozadina – bez "odsecene" ivice ispod zaglavlja, za svaki gradijent.
  */
-@Suppress("UNUSED_PARAMETER")
-fun Modifier.topFade(color: Color, height: Dp = 40.dp): Modifier = this
+fun Modifier.topFade(height: Dp = 40.dp): Modifier = this
     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
     .drawWithCache {
         val heightPx = height.toPx()

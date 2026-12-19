@@ -1,11 +1,11 @@
 {
   "launcher": {
-    "versionCode": 2,
-    "versionName": "1.0.0-alpha2",
-    "apk": "Maverick-Evolved-1.0.0-alpha2.apk",
+    "versionCode": 3,
+    "versionName": "1.0.0-alpha3",
+    "apk": "Maverick-Evolved-1.0.0-alpha3.apk",
     "notes": {
-      "sr": "Podešavanje launchera jednim pritiskom, više podataka o Tube snimcima, uži pomeraj ekrana kad je traka otvorena.",
-      "en": "One-press launcher setup, more details about Tube videos, smaller screen shift when the dock is open."
+      "sr": "Nova podešavanja: samo opcije koje postoje, teme Mehurići i Neon, sređen sat. Glatkije listanje.",
+      "en": "New settings with only the options that exist, Bubbles and Neon themes, tidied clock. Smoother scrolling."
     }
   }
 }

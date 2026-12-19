@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0-alpha3
+- Settings rebuilt: General, Appearance, Content, Profile, Android. Content follows the launcher's own sections. Only options that exist on the TV are listed.
+- Two themes: Bubbles and Neon. Neon now covers the whole interface. Older themes are removed; saved choices fall back to Bubbles.
+- One clock on every screen, five styles and three sizes, live preview in the corner.
+- Smoother scrolling and less work for the GPU.
+- The photo permission is no longer requested.
+
 ## 1.0.0-alpha2
 - Launcher settings: one press makes Maverick the main launcher (home screen, Home button, stock launcher off); clear on/off rows instead of separate steps.
 - Tube: the info panel shows the channel and its subscribers, views, likes, length, date and description.

@@ -53,16 +53,20 @@ import androidx.tv.material3.Text
 import coil.compose.AsyncImage
 import com.maverick.launcher.data.ContentItem
 import com.maverick.launcher.data.Provider
+import com.maverick.launcher.ui.theme.LocalAccent
 import com.maverick.launcher.ui.i18n.LocalStrings
-import com.maverick.launcher.ui.theme.Accents
 
 /** Kartica ili dugme u fokusu: topla ivica + mek sjaj oko nje (slojevi poteza, bez blur-a). */
-fun Modifier.amberFocus(amount: () -> Float, radius: Dp): Modifier = drawBehind {
-    val a = amount()
-    if (a <= 0.01f) return@drawBehind
-    for (i in 1..4) {
-        val w = (2.5f + i * 3f).dp.toPx()
-        drawRoundRect(Accents.Media.copy(alpha = 0.10f * a), cornerRadius = CornerRadius(radius.toPx()), style = Stroke(w))
+@Composable
+fun Modifier.amberFocus(amount: () -> Float, radius: Dp): Modifier {
+    val color = LocalAccent.current
+    return drawBehind {
+        val a = amount()
+        if (a <= 0.01f) return@drawBehind
+        for (i in 1..4) {
+            val w = (2.5f + i * 3f).dp.toPx()
+            drawRoundRect(color.copy(alpha = 0.10f * a), cornerRadius = CornerRadius(radius.toPx()), style = Stroke(w))
+        }
     }
 }
 
@@ -104,8 +108,8 @@ fun EvoCard(
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
             .amberFocus({ amount }, 14.dp)
             .clip(shape)
-            .drawBehind { if (logoCard) drawRect(Color(0xFF1D1610)) else drawArtwork(item) }
-            .border(if (on) 2.dp else 1.dp, if (on) Accents.Media else Color.White.copy(alpha = 0.13f), shape),
+            .then(if (logoCard) Modifier.background(Color(0xFF1D1610)) else Modifier)
+            .border(if (on) 2.dp else 1.dp, if (on) LocalAccent.current else Color.White.copy(alpha = 0.13f), shape),
     ) {
         if (logoCard) ChannelContent(item) else {
             Artwork(item, Modifier.matchParentSize())
@@ -148,11 +152,12 @@ private fun Tag(text: String, bg: Color, fg: Color, modifier: Modifier = Modifie
 
 @Composable
 fun Progress(value: Float, modifier: Modifier = Modifier) {
+    val color = LocalAccent.current
     Box(
         modifier.fillMaxWidth().height(3.dp).drawBehind {
             val r = CornerRadius(size.height / 2f)
             drawRoundRect(Color.White.copy(alpha = 0.22f), cornerRadius = r)
-            drawRoundRect(Accents.Media, Offset.Zero, Size(size.width * value.coerceIn(0f, 1f), size.height), r)
+            drawRoundRect(color, Offset.Zero, Size(size.width * value.coerceIn(0f, 1f), size.height), r)
         },
     )
 }
@@ -227,7 +232,7 @@ fun EvoButton(
             .onFocusChanged { focused = it.isFocused }
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
             .amberFocus({ amount }, 20.dp)
-            .background(if (primary) Accents.Media else Color.White.copy(alpha = 0.10f + 0.12f * amount), shape)
+            .background(if (primary) LocalAccent.current else Color.White.copy(alpha = 0.10f + 0.12f * amount), shape)
             .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color.White.copy(alpha = if (primary) 0f else 0.2f), shape)
             .padding(start = 13.dp, end = 17.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

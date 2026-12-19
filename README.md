@@ -6,7 +6,7 @@ An Android TV launcher without a home screen: it opens straight on content. Live
 
 Based on [Maverick System](https://github.com/Nikolabg91/Maverick-System). Kotlin and Jetpack Compose for TV. Interface in Serbian (Latin) and English.
 
-**Status: 1.0.0-alpha2.** Early test version.
+**Status: 1.0.0-alpha3.** Early test version.
 
 ![Films](screenshots/03_filmovi.png)
 
@@ -19,7 +19,8 @@ Based on [Maverick System](https://github.com/Nikolabg91/Maverick-System). Kotli
 | **Tube** | YouTube videos with channel, views, likes, date, length and description, played in SmartTube or another YouTube app you choose. |
 | **Search** | Choose Films, Series or Tube first; only that is searched. |
 | **Dock** | On the left edge: press Left from the first card, or Home / Menu. The screen moves aside for it. |
-| **Settings** | The gear left of the clock. |
+| **Settings** | The gear left of the clock. Only options that exist on your TV are listed. |
+| **Themes** | Bubbles (with a choice of background colours) and Neon. |
 
 Hold OK on a card to add a title to My list or a channel to favourites.
 
@@ -27,6 +28,7 @@ Hold OK on a card to add a title to My list or a channel to favourites.
 |---|---|
 | ![Channels](screenshots/02_tv_kanali.png) | ![Links](screenshots/07_linkovi_film.png) |
 | ![Search](screenshots/12_pretraga.png) | ![Dock](screenshots/10_dock_levo.png) |
+| ![Settings](screenshots/09e_podesavanja_sat.png) | ![Neon theme](screenshots/11b_tema_neon.png) |
 
 Titles, people and pictures in the screenshots are made up.
 
@@ -50,7 +52,7 @@ Reading another app's data needs **root ADB**, which Android-x86 TV boxes usuall
 
 ## TV app profile
 
-EON asks for a profile on a fresh start and forgets the requested channel. In **Settings → Apps → Default apps**:
+EON asks for a profile on a fresh start and forgets the requested channel. In **Settings → Content → Live TV**:
 
 1. **Load profiles** reads the profile names from the app.
 2. Pick one under **Profile in the TV app**.

@@ -13,6 +13,9 @@ object Accents {
     val Neutral = Color(0xFFE8EEF7)
 }
 
+/** Boja fokusa i oznaka sadrzaja: topla u temi Mehurici, cyan u temi Neon. */
+val LocalAccent = androidx.compose.runtime.staticCompositionLocalOf { Accents.Media }
+
 private val MaverickColors = darkColorScheme(
     primary = Accents.Music,
     onPrimary = Color.White,

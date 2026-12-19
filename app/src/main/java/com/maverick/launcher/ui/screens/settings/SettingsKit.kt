@@ -9,13 +9,10 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -39,38 +36,17 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.maverick.launcher.ui.components.topFade
-import com.maverick.launcher.ui.components.LocalHeaderBackground
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
-import com.maverick.launcher.ui.Screen
 import com.maverick.launcher.ui.components.GlassChip
 import com.maverick.launcher.ui.components.GlassPill
-import com.maverick.launcher.ui.components.LiveClock
-import com.maverick.launcher.ui.components.SectionHeader
-import com.maverick.launcher.ui.screens.RestoreFocus
-import com.maverick.launcher.ui.theme.Accents
-
-/** Okvir pod-stranice podesavanja: krug sekcije gore levo + lista opcija. Prvi fokus ide na [first]. */
-@Composable
-fun SettingsPage(screen: Screen, first: FocusRequester, focusEnabled: Boolean, content: LazyListScope.() -> Unit) {
-    RestoreFocus(first, focusEnabled)
-    Column(Modifier.fillMaxSize()) {
-        SectionHeader(screen = screen, trailing = { LiveClock() })
-        LazyColumn(
-            modifier = Modifier.topFade(LocalHeaderBackground.current, 28.dp),
-            contentPadding = PaddingValues(start = 48.dp, end = 48.dp, top = 28.dp, bottom = 120.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            content = content,
-        )
-    }
-}
+import com.maverick.launcher.ui.theme.LocalAccent
 
 @Composable
 fun GroupTitle(text: String) {
     Text(
         text = text.uppercase(),
-        color = Accents.Settings.copy(alpha = 0.9f),
+        color = LocalAccent.current.copy(alpha = 0.9f),
         fontSize = 13.sp,
         fontWeight = FontWeight.Bold,
         letterSpacing = 1.2.sp,
@@ -105,16 +81,9 @@ fun Choice(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    GlassChip(selected = selected, onClick = onClick, focusEnabled = focusEnabled, tint = Accents.Settings, modifier = modifier) {
+    GlassChip(selected = selected, onClick = onClick, focusEnabled = focusEnabled, tint = LocalAccent.current, modifier = modifier) {
         Text(label, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
     }
-}
-
-/** Ukljuceno / Iskljuceno. */
-@Composable
-fun Toggle(value: Boolean, on: String, off: String, focusEnabled: Boolean, modifier: Modifier = Modifier, onChange: (Boolean) -> Unit) {
-    Choice(on, value, focusEnabled, modifier) { onChange(true) }
-    Choice(off, !value, focusEnabled) { onChange(false) }
 }
 
 /** Stakleno tekstualno polje (na TV-u otvara tastaturu sistema). */

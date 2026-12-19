@@ -2,7 +2,6 @@
 
 package com.maverick.launcher
 
-import android.Manifest
 import android.app.role.RoleManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -156,7 +155,6 @@ class MainActivity : ComponentActivity() {
                     openScreen = vm::openScreen,
                     openDock = vm::openDock,
                     launchApp = ::launch,
-                    launchPackage = ::launchProvider,
                     openSystemSettings = { start(Intent(Settings.ACTION_SETTINGS)) },
                     selectMediaTab = vm::selectMediaTab,
                     selectService = vm::selectService,
@@ -178,14 +176,6 @@ class MainActivity : ComponentActivity() {
                     setHomeService = { on -> vm.setHomeService(on, strings.done, strings.setup) },
                     openHomeApp = ::openHomeApp,
                     requestTvPermission = { permissionRequest.launch(arrayOf(TvProviderSource.PERMISSION)) },
-                    requestImagePermission = {
-                        permissionRequest.launch(
-                            arrayOf(
-                                if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_IMAGES
-                                else Manifest.permission.READ_EXTERNAL_STORAGE,
-                            ),
-                        )
-                    },
                     closeDock = vm::closeDock,
                     appInfo = { pkg ->
                         vm.closeDock()
@@ -197,7 +187,7 @@ class MainActivity : ComponentActivity() {
                     setCustomIcon = vm::setCustomIcon,
                     closeIconPicker = vm::closeIconPicker,
                     addProfile = vm::addProfile,
-                    editProfile = vm::editProfile,
+                    renameProfile = vm::renameProfile,
                     switchProfile = vm::switchProfile,
                     deleteProfile = vm::deleteProfile,
                     submitPin = { code -> vm.submitPin(code, strings.pinWrong, strings.pinMismatch) },
@@ -219,7 +209,6 @@ class MainActivity : ComponentActivity() {
                     showLogOnPhone = { vm.showLogOnPhone(strings.dbg) },
                     saveLog = { vm.saveLog(strings.dbg) },
                     clearLog = { vm.clearLog(strings.dbg) },
-                    openTv = { vm.remoteMediaTab(com.maverick.launcher.data.MediaTab.LIVE) },
                     openMusic = { vm.openMusic(::launch) },
                     pickApp = vm::pickApp,
                     chooseApp = { kind, pkg -> vm.chooseApp(kind, pkg, ::launch) },
@@ -616,15 +605,6 @@ class MainActivity : ComponentActivity() {
         }
         com.maverick.launcher.service.Curtain.hide()
         toast(notInstalled(target?.name ?: item.origin.name))
-    }
-
-    private fun launchProvider(provider: Provider) {
-        val pkg = provider.packageNames.firstOrNull { packageManager.getLaunchIntentForPackage(it) != null || packageManager.getLeanbackLaunchIntentForPackage(it) != null }
-        viewModel.launchGuarded(pkg) { launchProviderNow(provider) }
-    }
-
-    private fun launchProviderNow(provider: Provider) {
-        if (!launchProviderIfInstalled(provider)) toast(notInstalled(provider.name))
     }
 
     private fun launchProviderIfInstalled(provider: Provider): Boolean {

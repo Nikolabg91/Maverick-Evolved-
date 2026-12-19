@@ -5,8 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.foundation.layout.Column
@@ -20,29 +18,24 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BugReport
-import androidx.compose.material.icons.filled.CallToAction
 import androidx.compose.material.icons.filled.Dashboard
-import androidx.compose.material.icons.filled.DynamicFeed
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Group
-import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.ViewSidebar
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Style
-import androidx.compose.material.icons.filled.SwapVert
-import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Translate
-import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Apps
-import androidx.compose.material.icons.filled.WebAsset
-import androidx.compose.material.icons.filled.Extension
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -58,18 +51,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
+import com.maverick.launcher.data.AppInfo
 import com.maverick.launcher.data.DockButton
 import com.maverick.launcher.data.DockMode
 import com.maverick.launcher.data.DockSettings
 import com.maverick.launcher.data.DockSize
 import com.maverick.launcher.data.GradientPreset
-import com.maverick.launcher.data.HomeLayout
+import com.maverick.launcher.data.LauncherTheme
 import com.maverick.launcher.data.Language
 import com.maverick.launcher.data.Provider
+import com.maverick.launcher.data.Providers
 import com.maverick.launcher.data.StatusBarSettings
 import com.maverick.launcher.ui.AppPickerKind
 import com.maverick.launcher.ui.LauncherActions
@@ -88,7 +81,7 @@ private fun AppIcon(icon: ImageBitmap) {
     Image(icon, null, contentScale = ContentScale.Fit, modifier = Modifier.size(28.dp))
 }
 
-/** OPSTE: launcher (sve jednim pritiskom, pa pojedinacni prekidaci, vracanje), zvuk, optimizacija. */
+/** OPSTE: launcher (sve jednim pritiskom, pa pojedinacni prekidaci, vracanje), jezik, zvuk, azuriranje, optimizacija, dijagnostika. */
 @Composable
 fun GeneralSettingsScreen(state: LauncherUiState, actions: LauncherActions, focusEnabled: Boolean) {
     val s = LocalStrings.current
@@ -133,6 +126,11 @@ fun GeneralSettingsScreen(state: LauncherUiState, actions: LauncherActions, focu
                         if (sure) { sure = false; actions.revertLauncher() } else sure = true
                     }
                 }
+            }
+        },
+        SettingsSection("language", s.language, set.language.label, Icons.Filled.Translate) {
+            Language.entries.forEach { lang ->
+                item(key = "lang-$lang") { CheckRow(lang.label, set.language == lang, focusEnabled, radio = true) { actions.updateSettings { it.copy(language = lang) } } }
             }
         },
         SettingsSection("sound", s.snd.secSound, audioSummary(state, s), Icons.Filled.VolumeUp) {
@@ -182,6 +180,7 @@ fun GeneralSettingsScreen(state: LauncherUiState, actions: LauncherActions, focu
         },
         SettingsSection("optimize", s.optimize, if (set.autoOptimize) s.on else s.off, Icons.Filled.Speed) {
             item { SwitchRow(s.autoOptimize, s.autoOptimizeDesc, set.autoOptimize, focusEnabled) { v -> actions.updateSettings { it.copy(autoOptimize = v) } } }
+            item { StepRow(e.cleanNow, e.cleanNowDesc, e.start, focusEnabled) { actions.optimize() } }
         },
         SettingsSection("debug", s.dbg.secDebug, if (state.debugLog.enabled) s.on else s.off, Icons.Filled.BugReport) {
             val log = state.debugLog
@@ -209,78 +208,64 @@ private fun audioSummary(state: LauncherUiState, s: com.maverick.launcher.ui.i18
         else -> state.audio.outputs.find { it.key == state.device.audioOutput }?.name ?: state.device.audioOutput.orEmpty()
     }
 
-/** PROFIL: lista profila (prebaci / obrisi), izmena aktivnog, dodavanje. */
+/** PROFIL: lista profila (prebaci / obrisi), preimenovanje aktivnog, dodavanje. */
 @Composable
 fun ProfileSettingsScreen(state: LauncherUiState, actions: LauncherActions, focusEnabled: Boolean) {
     val s = LocalStrings.current
     val active = state.activeProfile
-    var newName by remember { mutableStateOf("") }
-    var newYear by remember { mutableStateOf("") }
     val sections = listOfNotNull(
         SettingsSection("profiles", s.profilesTitle, active?.name ?: s.noProfiles, Icons.Filled.Group) {
-            if (state.profiles.isEmpty()) item { Hint(s.noProfiles) }
             state.profiles.forEach { p ->
                 item(key = "profile-${p.id}") {
                     var confirm by remember(p.id) { mutableStateOf(false) }
                     val isActive = p.id == state.activeProfileId
-                    ActionRow(p.name, listOfNotNull(p.birthYear?.toString(), if (isActive) s.activeProfile else null).joinToString(" • ").ifBlank { null }) {
-                        Choice(if (isActive) s.activeProfile else s.switchTo, isActive, focusEnabled) { actions.switchProfile(p.id) }
+                    ActionRow(p.name, if (isActive) s.activeProfile else null) {
+                        if (!isActive) Choice(s.switchTo, false, focusEnabled) { actions.switchProfile(p.id) }
                         Choice(if (confirm) s.confirmDelete else s.deleteProfile, confirm, focusEnabled) {
                             if (confirm) actions.deleteProfile(p.id) else confirm = true
                         }
                     }
                 }
             }
-        },
-        if (active == null) null else SettingsSection("edit", s.secEditProfile, active.name, Icons.Filled.Edit) {
-            item {
-                var name by remember(active.id) { mutableStateOf(active.name) }
-                var year by remember(active.id) { mutableStateOf(active.birthYear?.toString().orEmpty()) }
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Hint("${s.birthYear} – ${s.optional}")
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        GlassTextField(name, { name = it.take(24) }, s.namePlaceholder, focusEnabled, width = 260.dp)
-                        GlassTextField(year, { year = it.filter(Char::isDigit).take(4) }, "1990", focusEnabled, width = 120.dp, keyboardType = KeyboardType.Number)
-                        Choice(s.save, false, focusEnabled) { actions.editProfile(active.id, name.trim().ifBlank { active.name }, year.toIntOrNull()) }
-                    }
-                }
+        }.takeIf { state.profiles.isNotEmpty() },
+        active?.let { a ->
+            SettingsSection("edit", s.secEditProfile, a.name, Icons.Filled.Edit) {
+                item { NameRow(a.name, s.save, focusEnabled, key = a.id) { actions.renameProfile(a.id, it) } }
             }
         },
-        SettingsSection("add", s.addProfile, s.newProfile, Icons.Filled.PersonAdd) {
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Hint("${s.birthYear} – ${s.optional}")
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        GlassTextField(newName, { newName = it.take(24) }, s.namePlaceholder, focusEnabled, width = 260.dp)
-                        GlassTextField(newYear, { newYear = it.filter(Char::isDigit).take(4) }, "1990", focusEnabled, width = 120.dp, keyboardType = KeyboardType.Number)
-                        Choice(s.addProfile, false, focusEnabled) {
-                            actions.addProfile(newName, newYear.toIntOrNull())
-                            newName = ""; newYear = ""
-                        }
-                    }
-                }
-            }
+        SettingsSection("add", s.addProfile, if (state.profiles.isEmpty()) s.noProfiles else s.newProfile, Icons.Filled.PersonAdd) {
+            item { NameRow("", s.addProfile, focusEnabled, key = "new-${state.profiles.size}") { actions.addProfile(it) } }
         },
     )
     SettingsSplitPage(Screen.SET_PROFILE, focusEnabled, sections)
 }
 
-/** IZGLED: tema/pocetni ekran, gornja traka, traka (dock), redosled, aplikacije u traci, pozadina, ikonice. */
+/** Polje za ime i dugme. */
+@Composable
+private fun NameRow(initial: String, action: String, focusEnabled: Boolean, key: String, onDone: (String) -> Unit) {
+    var name by remember(key) { mutableStateOf(initial) }
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        GlassTextField(name, { name = it.take(24) }, LocalStrings.current.namePlaceholder, focusEnabled, width = 300.dp)
+        Choice(action, false, focusEnabled) { onDone(name.trim().ifBlank { initial }) }
+    }
+}
+
+/** IZGLED: tema (i boja pozadine uz Mehurice), sat i gornja traka, dock i aplikacije u njemu, ikonice. */
 @Composable
 fun AppearanceSettingsScreen(state: LauncherUiState, actions: LauncherActions, focusEnabled: Boolean) {
     val s = LocalStrings.current
-    val dock = state.settings.dock
-    val st = state.settings.status
+    val set = state.settings
+    val dock = set.dock
+    val st = set.status
     val chosen = dock.apps.ifEmpty {
         state.apps.filter { it.banner != null }.ifEmpty { state.apps }.take(5).map { it.packageName }
     }
     fun status(t: (StatusBarSettings) -> StatusBarSettings) = actions.updateSettings { it.copy(status = t(it.status)) }
-    val layouts = listOf(HomeLayout.BUBBLES to s.layoutBubbles, HomeLayout.SLIDER to s.layoutSlider, HomeLayout.NEON to "Neon")
+    val themes = listOf(LauncherTheme.BUBBLES to s.layoutBubbles, LauncherTheme.NEON to "Neon")
     val modes = listOf(DockMode.ON_DEMAND to s.modeOnDemand, DockMode.ALWAYS to s.modeAlways)
     val sizes = listOf(DockSize.SMALL to s.sizeSmall, DockSize.MEDIUM to s.sizeMedium, DockSize.LARGE to s.sizeLarge)
-    val gradientName = { g: GradientPreset -> s.gradientNames.getOrElse(g.ordinal) { g.name } }
 
-    // Premestanje u "Redosledu": koja aplikacija je "uzeta" i fokus koji je prati kroz listu.
+    // Premestanje u redosledu: koja aplikacija je "uzeta" i fokus koji je prati kroz listu.
     var moving by remember { mutableStateOf<String?>(null) }
     val orderReqs = remember { HashMap<String, FocusRequester>() }
     LaunchedEffect(moving, chosen) {
@@ -289,60 +274,51 @@ fun AppearanceSettingsScreen(state: LauncherUiState, actions: LauncherActions, f
         runCatching { orderReqs[m]?.requestFocus() }
     }
 
-    val sections = listOf(
-        SettingsSection("layout", s.evo.theme, layouts.first { it.first == state.settings.homeLayout }.second, Icons.Filled.Dashboard) {
+    val sections = listOfNotNull(
+        SettingsSection("theme", s.evo.theme, themes.first { it.first == set.theme }.second, Icons.Filled.Dashboard) {
             item { Hint(s.evo.themeDesc) }
-            layouts.forEach { (l, label) ->
-                item(key = "layout-$l") {
-                    CheckRow(label, state.settings.homeLayout == l, focusEnabled, radio = true) {
-                        // Neon dolazi sa svojom pozadinom (moze se promeniti posle).
-                        actions.updateSettings { it.copy(homeLayout = l, gradient = if (l == HomeLayout.NEON) GradientPreset.CYBER else it.gradient) }
+            themes.forEach { (t, label) ->
+                item(key = "theme-$t") { CheckRow(label, set.theme == t, focusEnabled, radio = true) { actions.updateSettings { it.copy(theme = t) } } }
+            }
+            // Neon ima svoju pozadinu; boja se bira samo uz Mehurice.
+            if (set.theme == LauncherTheme.BUBBLES) {
+                item { GroupTitle(s.gradientTitle) }
+                GradientPreset.entries.forEach { g ->
+                    item(key = "grad-$g") {
+                        CheckRow(s.gradientNames.getOrElse(g.ordinal) { g.name }, set.gradient == g, focusEnabled, radio = true, leading = { Swatch(g) }) {
+                            actions.updateSettings { it.copy(gradient = g) }
+                        }
                     }
                 }
             }
         },
-        SettingsSection("status", s.statusBar, null, Icons.Filled.WebAsset) {
-            listOf(
-                s.statusNetwork to (st.network to { x: StatusBarSettings -> x.copy(network = !x.network) }),
-                s.statusBluetooth to (st.bluetooth to { x: StatusBarSettings -> x.copy(bluetooth = !x.bluetooth) }),
-                s.statusBattery to (st.battery to { x: StatusBarSettings -> x.copy(battery = !x.battery) }),
-                s.statusClock to (st.clock to { x: StatusBarSettings -> x.copy(clock = !x.clock) }),
-                s.statusDate to (st.date to { x: StatusBarSettings -> x.copy(date = !x.date) }),
-                s.statusWeather to (st.weather to { x: StatusBarSettings -> x.copy(weather = !x.weather) }),
-                s.statusLocation to (st.location to { x: StatusBarSettings -> x.copy(location = !x.location) }),
-                s.clk.statusQr to (st.qr to { x: StatusBarSettings -> x.copy(qr = !x.qr) }),
-            ).forEach { (label, pair) ->
-                item(key = "status-$label") { SwitchRow(label, null, pair.first, focusEnabled) { status(pair.second) } }
+        // Sat gore desno na ovoj stranici je isti kao na pocetnom ekranu: promena se vidi odmah.
+        SettingsSection("clock", s.evo.clockBar, if (st.clock) "${s.statusClock}: ${s.clk.styles.getOrElse(st.clockStyle.ordinal) { "" }}" else s.clk.clockHidden, Icons.Filled.Schedule) {
+            item(key = "clock-on") { SwitchRow(s.statusClock, s.clk.clockStyleDesc, st.clock, focusEnabled) { status { it.copy(clock = !it.clock) } } }
+            if (st.clock) {
+                item(key = "clock-style") {
+                    DropdownRow(s.clk.clockStyle, null, s.clk.styles, st.clockStyle.ordinal, focusEnabled) { i ->
+                        status { it.copy(clockStyle = com.maverick.launcher.data.ClockStyle.entries[i]) }
+                    }
+                }
+                item(key = "clock-size") {
+                    DropdownRow(s.clk.clockSize, null, s.clk.sizes, st.clockSize.ordinal, focusEnabled) { i ->
+                        status { it.copy(clockSize = com.maverick.launcher.data.ClockSize.entries[i]) }
+                    }
+                }
             }
+            item(key = "bar-title") { GroupTitle(s.evo.nextToClock) }
+            item(key = "bar-date") { SwitchRow(s.statusDate, null, st.date, focusEnabled) { status { it.copy(date = !it.date) } } }
+            item(key = "bar-weather") { SwitchRow(s.statusWeather, null, st.weather, focusEnabled) { status { it.copy(weather = !it.weather) } } }
+            item(key = "bar-location") { SwitchRow(s.statusLocation, null, st.location, focusEnabled) { status { it.copy(location = !it.location) } } }
+            item(key = "bar-network") { SwitchRow(s.statusNetwork, null, st.network, focusEnabled) { status { it.copy(network = !it.network) } } }
+            // Samo ono sto ovaj uredjaj stvarno ima.
+            if (state.bluetooth != com.maverick.launcher.data.BluetoothStatus.UNAVAILABLE) item(key = "bar-bluetooth") {
+                SwitchRow(s.statusBluetooth, null, st.bluetooth, focusEnabled) { status { it.copy(bluetooth = !it.bluetooth) } }
+            }
+            if (state.battery.present) item(key = "bar-battery") { SwitchRow(s.statusBattery, null, st.battery, focusEnabled) { status { it.copy(battery = !it.battery) } } }
         },
-        SettingsSection(
-            "clock", s.clk.secClock,
-            "${s.clk.styles.getOrElse(st.clockStyle.ordinal) { "" }} · ${s.clk.sizes.getOrElse(st.clockSize.ordinal) { "" }}",
-            Icons.Filled.Schedule,
-        ) {
-            item(key = "clock-preview") {
-                // Pregled: kako sat izgleda u izabranom stilu i velicini.
-                Box(
-                    Modifier.fillMaxWidth().height(120.dp)
-                        .background(Color.White.copy(alpha = 0.04f), androidx.compose.foundation.shape.RoundedCornerShape(18.dp)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    com.maverick.launcher.ui.components.ClockFace("12:45", st.clockStyle, 44.sp * st.clockSize.scale)
-                }
-            }
-            if (!st.clock) item { Hint(s.clk.clockHidden) }
-            item(key = "clock-style") {
-                DropdownRow(s.clk.clockStyle, s.clk.clockStyleDesc, s.clk.styles, st.clockStyle.ordinal, focusEnabled) { i ->
-                    status { it.copy(clockStyle = com.maverick.launcher.data.ClockStyle.entries[i]) }
-                }
-            }
-            item(key = "clock-size") {
-                DropdownRow(s.clk.clockSize, null, s.clk.sizes, st.clockSize.ordinal, focusEnabled) { i ->
-                    status { it.copy(clockSize = com.maverick.launcher.data.ClockSize.entries[i]) }
-                }
-            }
-        },
-        SettingsSection("dock", s.dockLook, modes.first { it.first == dock.mode }.second, Icons.Filled.CallToAction) {
+        SettingsSection("dock", s.dock, modes.first { it.first == dock.mode }.second, Icons.Filled.ViewSidebar) {
             item {
                 DropdownRow(s.dockMode, null, modes.map { it.second }, modes.indexOfFirst { it.first == dock.mode }, focusEnabled) { i ->
                     actions.updateDockSettings { it.copy(mode = modes[i].first) }
@@ -353,15 +329,7 @@ fun AppearanceSettingsScreen(state: LauncherUiState, actions: LauncherActions, f
                     actions.updateDockSettings { it.copy(size = sizes[i].first) }
                 }
             }
-            item {
-                val anims = listOf(s.animOff, s.animInflate)
-                val cur = if (dock.animated) 1 else 0
-                DropdownRow(s.dockAnimation, null, anims, cur, focusEnabled) { i ->
-                    actions.updateDockSettings {
-                        it.copy(animated = i == 1)
-                    }
-                }
-            }
+            item { SwitchRow(s.dockAnimation, null, dock.animated, focusEnabled) { v -> actions.updateDockSettings { it.copy(animated = v) } } }
             item { Column(Modifier.padding(top = 10.dp)) { GroupTitle(s.dockButtons); Hint(s.dockButtonsDesc) } }
             listOf(
                 DockButton.MUSIC to s.music, DockButton.SETTINGS to s.settings, DockButton.OPTIMIZE to s.optimize,
@@ -375,20 +343,7 @@ fun AppearanceSettingsScreen(state: LauncherUiState, actions: LauncherActions, f
             }
         },
         SettingsSection("dockApps", s.secDockApps, "${chosen.size}/${DockSettings.MAX_APPS}", Icons.Filled.Apps) {
-            item { Hint(s.dockApps(chosen.size, DockSettings.MAX_APPS)) }
-            items(state.apps, key = { "app-${it.packageName}" }) { app ->
-                val isIn = app.packageName in chosen
-                CheckRow(app.label, isIn, focusEnabled, leading = { AppIcon(app.icon) }) {
-                    actions.updateDockSettings { d ->
-                        val current = d.apps.ifEmpty { chosen }
-                        val next = if (isIn) current - app.packageName else (current + app.packageName).take(DockSettings.MAX_APPS)
-                        d.copy(apps = next)
-                    }
-                }
-            }
-        },
-        SettingsSection("order", s.dockOrder, s.selectedCount(chosen.size), Icons.Filled.SwapVert) {
-            item { Hint(s.dockOrderDesc) }
+            item { Column { GroupTitle(s.dockOrder); Hint(s.dockOrderDesc) } }
             chosen.forEachIndexed { i, pkg ->
                 item(key = "order-$pkg") {
                     val app = state.apps.find { it.packageName == pkg }
@@ -406,27 +361,24 @@ fun AppearanceSettingsScreen(state: LauncherUiState, actions: LauncherActions, f
                     )
                 }
             }
-        },
-        SettingsSection("background", s.gradientTitle, gradientName(state.settings.gradient), Icons.Filled.Wallpaper) {
-            GradientPreset.entries.forEach { g ->
-                item(key = "grad-$g") {
-                    CheckRow(gradientName(g), state.settings.gradient == g, focusEnabled, radio = true, leading = { Swatch(g) }) {
-                        actions.updateSettings { it.copy(gradient = g) }
+            item { GroupTitle(s.dockApps(chosen.size, DockSettings.MAX_APPS)) }
+            items(state.apps, key = { "app-${it.packageName}" }) { app ->
+                val isIn = app.packageName in chosen
+                CheckRow(app.label, isIn, focusEnabled, leading = { AppIcon(app.icon) }) {
+                    actions.updateDockSettings { d ->
+                        val current = d.apps.ifEmpty { chosen }
+                        val next = if (isIn) current - app.packageName else (current + app.packageName).take(DockSettings.MAX_APPS)
+                        d.copy(apps = next)
                     }
                 }
             }
         },
-        SettingsSection(
-            "icons", s.iconPack,
-            state.iconPacks.find { it.packageName == state.settings.iconPack }?.label ?: s.iconPackNone,
-            Icons.Filled.Style,
+        // Samo ako je neki paket ikonica stvarno instaliran.
+        if (state.iconPacks.isEmpty()) null else SettingsSection(
+            "icons", s.iconPack, state.iconPacks.find { it.packageName == set.iconPack }?.label ?: s.iconPackNone, Icons.Filled.Style,
         ) {
-            val packs = listOf<Pair<String?, String>>(null to s.iconPackNone) + state.iconPacks.map { it.packageName to it.label }
-            item {
-                DropdownRow(
-                    s.iconPack, if (state.iconPacks.isEmpty()) s.noIconPacks else null,
-                    packs.map { it.second }, packs.indexOfFirst { it.first == state.settings.iconPack }.coerceAtLeast(0), focusEnabled,
-                ) { i -> actions.updateSettings { it.copy(iconPack = packs[i].first) } }
+            (listOf<Pair<String?, String>>(null to s.iconPackNone) + state.iconPacks.map { it.packageName to it.label }).forEach { (pkg, label) ->
+                item(key = "pack-$pkg") { CheckRow(label, set.iconPack == pkg, focusEnabled, radio = true) { actions.updateSettings { it.copy(iconPack = pkg) } } }
             }
         },
     )
@@ -442,51 +394,54 @@ private fun Swatch(g: GradientPreset) {
     )
 }
 
-/** APLIKACIJE: podrazumevane aplikacije, zakljucavanje PIN-om, "Nastavi da gledas", feed i pretraga po aplikaciji. */
+/** SADRZAJ: po odeljcima launchera (TV uzivo, Filmovi i serije, Tube, Muzika, Pretraga), pa zakljucavanje PIN-om. */
 @Composable
 fun AppsSettingsScreen(state: LauncherUiState, actions: LauncherActions, focusEnabled: Boolean) {
     val s = LocalStrings.current
+    val e = s.evo
     val set = state.settings
     val pinSet = state.device.pinHash != null
+    // Aplikacija koja se stvarno koristi: izabrana, inace ona koju launcher sam nadje.
+    fun inUse(chosen: String?, auto: Provider) = state.apps.find { it.packageName == chosen } ?: state.apps.find { it.packageName in auto.packageNames }
+    val tv = inUse(set.tvApp, Providers.EON)
+    val tube = inUse(set.youtubeApp, Providers.SMARTTUBE)
     val sections = listOf(
-        SettingsSection("defaults", s.secDefaultApps, listOfNotNull(set.tvApp, set.youtubeApp).size.let { "$it/2" }, Icons.Filled.PlayCircle) {
-            item { AppChoiceRow(s.tvApp, s.tvAppDesc, set.tvApp, state, focusEnabled, { actions.pickApp(AppPickerKind.TV) }) { actions.chooseApp(AppPickerKind.TV, null) } }
+        SettingsSection("live", e.tabLive, tv?.label ?: s.notChosen, Icons.Filled.LiveTv) {
+            item { AppChoiceRow(s.tvApp, s.tvAppDesc, tv, set.tvApp == null, focusEnabled, { actions.pickApp(AppPickerKind.TV) }) { actions.chooseApp(AppPickerKind.TV, null) } }
             state.tvProfiles?.let { found ->
                 // Izabrani profil ostaje u listi i kad jos nije ponovo procitan.
                 val names = (found + listOfNotNull(set.tvProfile)).distinctBy { it.lowercase() }
                 if (names.isNotEmpty()) item {
                     DropdownRow(
-                        s.evo.tvProfile, s.evo.tvProfileDesc, listOf(s.evo.askProfile) + names,
+                        e.tvProfile, e.tvProfileDesc, listOf(e.askProfile) + names,
                         names.indexOfFirst { it.equals(set.tvProfile, true) } + 1, focusEnabled,
                     ) { i -> actions.updateSettings { it.copy(tvProfile = names.getOrNull(i - 1)) } }
                 }
-                item {
-                    ActionRow(if (names.isEmpty()) s.evo.tvProfile else s.evo.readProfiles, s.evo.readProfilesDesc) {
-                        Choice(s.evo.readProfiles, false, focusEnabled) { actions.readTvProfiles() }
-                    }
-                }
-            }
-            item { AppChoiceRow(s.youtubeApp, s.youtubeAppDesc, set.youtubeApp, state, focusEnabled, { actions.pickApp(AppPickerKind.YOUTUBE) }) { actions.chooseApp(AppPickerKind.YOUTUBE, null) } }
-        },
-        // Stremio nalog: odatle dolaze dodaci (addon-i) koji se nude uz film / epizodu.
-        SettingsSection("stremio", s.evo.stremio, state.stremioAddons?.let(s.evo.addonCount) ?: s.evo.notRead, Icons.Filled.Extension) {
-            item { Hint(s.evo.stremioDesc) }
-            item {
-                ActionRow(s.evo.stremio, null) {
-                    StatusText(state.stremioAddons != null, state.stremioAddons?.let(s.evo.addonCount) ?: s.evo.notRead)
-                    Choice(s.evo.refresh, false, focusEnabled) { actions.refreshStremio() }
-                }
+                item { StepRow(if (names.isEmpty()) e.tvProfile else e.readProfiles, e.readProfilesDesc, e.start, focusEnabled) { actions.readTvProfiles() } }
             }
         },
-        // Muzika je odvojena od Bioskopa: svoj feed i svoja aplikacija.
+        SettingsSection("cinema", e.moviesSeries, state.stremioAddons?.let(e.addonCount) ?: e.notRead, Icons.Filled.Movie) {
+            item { StepRow(e.stremio, e.stremioDesc + "\n" + (state.stremioAddons?.let(e.addonCount) ?: e.notRead), e.refresh, focusEnabled, ok = state.stremioAddons != null) { actions.refreshStremio() } }
+            item { SwitchRow(s.continueSources, s.watchNextDesc, set.feedWatchNext, focusEnabled) { v -> actions.updateSettings { it.copy(feedWatchNext = v) } } }
+            if (!state.system.tvPermission && state.system.adbAvailable != true) item {
+                StepRow(s.tvPermission, s.tvPermissionDesc, s.grant, focusEnabled, ok = false) { actions.requestTvPermission() }
+            }
+            if (state.sources.feed.isNotEmpty()) {
+                item { Column(Modifier.padding(top = 10.dp)) { GroupTitle(s.feedApps); Hint(s.feedAppsDesc) } }
+                providerRows("feed", state.sources.feed, set.feedExcluded, focusEnabled) { id -> actions.updateSettings { it.copy(feedExcluded = it.feedExcluded.toggle(id)) } }
+            }
+        },
+        SettingsSection("tube", s.tabYoutube, tube?.label ?: s.notChosen, Icons.Filled.PlayCircle) {
+            item { AppChoiceRow(s.youtubeApp, s.youtubeAppDesc, tube, set.youtubeApp == null, focusEnabled, { actions.pickApp(AppPickerKind.YOUTUBE) }) { actions.chooseApp(AppPickerKind.YOUTUBE, null) } }
+        },
+        // Muzika je odvojena od filmova: svoj feed i svoja aplikacija.
         SettingsSection("music", s.secMusic, set.musicFeedApps?.let { s.selectedCount(it.size) } ?: s.notChosen, Icons.Filled.MusicNote) {
-            item {
-                ActionRow(s.musicSources, s.musicSourcesDesc) {
-                    StatusText(set.musicFeedApps != null, if (set.musicFeedApps == null) s.notChosen else s.selectedCount(set.musicFeedApps.size))
-                    Choice(s.chooseApps, false, focusEnabled) { actions.pickMusicSources() }
-                }
-            }
-            item { AppChoiceRow(s.musicApp, s.musicAppDesc, set.musicApp, state, focusEnabled, { actions.pickApp(AppPickerKind.MUSIC) }) { actions.chooseApp(AppPickerKind.MUSIC, null) } }
+            item { StepRow(s.musicSources, s.musicSourcesDesc, set.musicFeedApps?.let { s.selectedCount(it.size) } ?: s.chooseApps, focusEnabled, ok = set.musicFeedApps != null) { actions.pickMusicSources() } }
+            item { AppChoiceRow(s.musicApp, s.musicAppDesc, state.apps.find { it.packageName == set.musicApp }, false, focusEnabled, { actions.pickApp(AppPickerKind.MUSIC) }) { actions.chooseApp(AppPickerKind.MUSIC, null) } }
+        },
+        SettingsSection("search", s.search, s.selectedCount(state.sources.search.count { it.id !in set.searchExcluded }), Icons.Filled.Search) {
+            item { Hint(s.searchAppsDesc) }
+            providerRows("search", state.sources.search, set.searchExcluded, focusEnabled) { id -> actions.updateSettings { it.copy(searchExcluded = it.searchExcluded.toggle(id)) } }
         },
         SettingsSection("lock", s.appLock, if (pinSet) s.selectedCount(state.device.lockedApps.size) else s.off, Icons.Filled.Lock) {
             item { Hint(s.appLockDesc) }
@@ -509,20 +464,6 @@ fun AppsSettingsScreen(state: LauncherUiState, actions: LauncherActions, focusEn
                 }
             }
         },
-        SettingsSection("continue", s.continueSources, if (set.feedWatchNext) s.on else s.off, Icons.Filled.History) {
-            if (!state.system.tvPermission && state.system.adbAvailable != true) item {
-                ActionRow(s.tvPermission, s.tvPermissionDesc) { Choice(s.grant, false, focusEnabled) { actions.requestTvPermission() } }
-            }
-            item { SwitchRow(s.watchNext, s.watchNextDesc, set.feedWatchNext, focusEnabled) { v -> actions.updateSettings { it.copy(feedWatchNext = v) } } }
-        },
-        SettingsSection("feed", s.feedApps, s.selectedCount(state.sources.count { it.id !in set.feedExcluded }), Icons.Filled.DynamicFeed) {
-            item { Hint(s.feedAppsDesc) }
-            providerRows("feed", state.sources, set.feedExcluded, focusEnabled) { id -> actions.updateSettings { it.copy(feedExcluded = it.feedExcluded.toggle(id)) } }
-        },
-        SettingsSection("search", s.searchApps, s.selectedCount(state.sources.count { it.id !in set.searchExcluded }), Icons.Filled.Search) {
-            item { Hint(s.searchAppsDesc) }
-            providerRows("search", state.sources, set.searchExcluded, focusEnabled) { id -> actions.updateSettings { it.copy(searchExcluded = it.searchExcluded.toggle(id)) } }
-        },
     )
     SettingsSplitPage(Screen.SET_APPS, focusEnabled, sections)
 }
@@ -533,48 +474,24 @@ private fun LazyListScope.providerRows(prefix: String, sources: List<Provider>, 
     }
 }
 
-/** Red sa izabranom aplikacijom (ikonica + naziv) i dugmicima Izaberi/Promeni i Ukloni. */
+/** Red sa aplikacijom koja se koristi (ikonica + naziv; [auto] = launcher ju je sam nasao) i dugmicima Promeni i Ukloni. */
 @Composable
-private fun AppChoiceRow(
-    title: String,
-    description: String,
-    pkg: String?,
-    state: LauncherUiState,
-    focusEnabled: Boolean,
-    onPick: () -> Unit,
-    onClear: () -> Unit,
-) {
+private fun AppChoiceRow(title: String, description: String, app: AppInfo?, auto: Boolean, focusEnabled: Boolean, onPick: () -> Unit, onClear: () -> Unit) {
     val s = LocalStrings.current
-    val app = pkg?.let { p -> state.apps.find { it.packageName == p } }
     ActionRow(title, description) {
         if (app != null) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 6.dp, horizontal = 4.dp)) {
                 AppIcon(app.icon)
                 Spacer(Modifier.width(10.dp))
-                Text(app.label, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(140.dp), maxLines = 1)
+                Column(Modifier.width(140.dp)) {
+                    Text(app.label, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    if (auto) Hint(s.evo.automatic)
+                }
             }
         } else StatusText(false, s.notChosen)
         Choice(if (app != null) s.change else s.chooseApp, false, focusEnabled, onClick = onPick)
-        if (app != null) Choice(s.clear, false, focusEnabled, onClick = onClear)
+        if (app != null && !auto) Choice(s.clear, false, focusEnabled, onClick = onClear)
     }
 }
 
 private fun Set<String>.toggle(id: String) = if (id in this) this - id else this + id
-
-/** JEZIK: srpski, engleski i zabavni jezici (FunStrings). */
-@Composable
-fun LanguageSettingsScreen(state: LauncherUiState, actions: LauncherActions, focusEnabled: Boolean) {
-    val s = LocalStrings.current
-    SettingsSplitPage(
-        Screen.SET_LANGUAGE, focusEnabled,
-        listOf(
-            SettingsSection("language", s.language, state.settings.language.label, Icons.Filled.Translate) {
-                Language.entries.forEach { lang ->
-                    item(key = "lang-$lang") {
-                        CheckRow(lang.label, state.settings.language == lang, focusEnabled, radio = true) { actions.updateSettings { it.copy(language = lang) } }
-                    }
-                }
-            },
-        ),
-    )
-}

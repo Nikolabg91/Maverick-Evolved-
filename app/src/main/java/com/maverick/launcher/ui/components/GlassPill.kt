@@ -1,7 +1,6 @@
 package com.maverick.launcher.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -13,7 +12,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** Staticna staklena pilula (za gornju traku i natpise). */
@@ -37,18 +35,3 @@ fun GlassPill(
     )
 }
 
-/** Mali stakleni krug sa ikonicom (WiFi, BT...). */
-@Composable
-fun GlassCircle(size: Dp = 40.dp, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    val outline = remember { OutlineBuilder(32) }
-    Box(
-        modifier = modifier
-            .size(size)
-            .drawBehind {
-                val r = this.size.minDimension / 2f
-                val path = outline.stadium(center.x, center.y, r, r)
-                drawGlass(path, center.x, center.y, r, r, Color.White, 0f)
-            },
-        contentAlignment = Alignment.Center,
-    ) { content() }
-}

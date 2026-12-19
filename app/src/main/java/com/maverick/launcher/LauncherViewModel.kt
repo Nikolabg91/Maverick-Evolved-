@@ -26,7 +26,6 @@ import com.maverick.launcher.data.MediaTab
 import com.maverick.launcher.data.MusicFeed
 import com.maverick.launcher.data.isRadio
 import com.maverick.launcher.data.NetworkStatus
-import com.maverick.launcher.data.Provider
 import com.maverick.launcher.data.RealContentRepository
 import com.maverick.launcher.data.SearchResult
 import com.maverick.launcher.data.SettingsRepository
@@ -37,6 +36,7 @@ import com.maverick.launcher.data.Weather
 import com.maverick.launcher.data.WeatherRepository
 import com.maverick.launcher.ui.Screen
 import com.maverick.launcher.ui.StreamWindow
+import com.maverick.launcher.data.ContentSources
 import com.maverick.launcher.data.ContentItem
 import com.maverick.launcher.data.StreamingService
 import kotlinx.coroutines.Job
@@ -49,11 +49,9 @@ import com.maverick.launcher.ui.PinMode
 import com.maverick.launcher.ui.PinRequest
 import com.maverick.launcher.data.BatteryStatus
 import com.maverick.launcher.data.DeviceState
-import com.maverick.launcher.data.DockSettings
 import com.maverick.launcher.data.Profile
 import com.maverick.launcher.data.fitBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.core.graphics.drawable.toBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.maverick.launcher.ui.SystemActionState
@@ -72,7 +70,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -178,8 +175,8 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
     val searching: StateFlow<Boolean> = combine(searchReq, searchState) { r, done -> r.query.trim().length >= 2 && r != done.req }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
-    private val _sources = MutableStateFlow<List<Provider>>(emptyList())
-    val sources: StateFlow<List<Provider>> = _sources.asStateFlow()
+    private val _sources = MutableStateFlow(ContentSources())
+    val sources: StateFlow<ContentSources> = _sources.asStateFlow()
 
     private val _iconPacks = MutableStateFlow<List<IconPack>>(emptyList())
     val iconPacks: StateFlow<List<IconPack>> = _iconPacks.asStateFlow()
@@ -711,7 +708,7 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
 
     /** Ukljuci nas servis za Home dugme (preko ADB-a) i presretanje Home-a. */
     private suspend fun enableHomeService() {
-        settingsRepository.update { it.copy(overrideHome = true, skipStockLauncher = true) }
+        settingsRepository.update { it.copy(overrideHome = true) }
         val ours = "${app.packageName}/${com.maverick.launcher.service.HomeButtonService::class.java.name}"
         val current = LauncherSystem.accessibilityServices(app)
         if (current.split(':').none { it.startsWith(app.packageName + "/") }) {
@@ -757,7 +754,7 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
     fun setHomeService(enabled: Boolean, okText: String, msg: SetupStrings) = runSystem {
         if (!adbWorks()) return@runSystem homeServiceByHand(msg)
         if (enabled) enableHomeService() else {
-            settingsRepository.update { it.copy(overrideHome = false, skipStockLauncher = false) }
+            settingsRepository.update { it.copy(overrideHome = false) }
             val kept = LauncherSystem.accessibilityServices(app).split(':')
                 .filter { it.isNotBlank() && !it.startsWith(app.packageName + "/") }.joinToString(":")
             adb.shell("settings put secure enabled_accessibility_services '$kept'")
@@ -767,7 +764,7 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     private fun homeServiceByHand(msg: SetupStrings): String {
-        settingsRepository.update { it.copy(overrideHome = true, skipStockLauncher = true) }
+        settingsRepository.update { it.copy(overrideHome = true) }
         openSettingsScreen(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
         return msg.homeServiceToggle
     }
@@ -775,7 +772,7 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
     /** Sistem nije dao ulogu HOME (ili je nema): Home dugme preko naseg servisa, korisnik ga ukljucuje rucno. */
     private fun homeRoleRefused(msg: SetupStrings): String {
         if (LauncherSystem.isDefault(app)) return msg.alreadyOn
-        settingsRepository.update { it.copy(overrideHome = true, skipStockLauncher = true) }
+        settingsRepository.update { it.copy(overrideHome = true) }
         if (LauncherSystem.isAccessibilityEnabled(app)) return msg.homeByService
         openSettingsScreen(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
         throw IllegalStateException(msg.homeServiceManual)
@@ -834,7 +831,7 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
     fun revertLauncher(okText: String, openHome: (String?) -> Unit) = runSystem {
         val s = device.value
         val target = LauncherSystem.restorableHome(app, s.previousHome)
-        settingsRepository.update { it.copy(overrideHome = false, skipStockLauncher = false) }
+        settingsRepository.update { it.copy(overrideHome = false) }
         try {
             (s.disabledByUs + listOfNotNull(target)).forEach { adb.shell("pm enable $it") }
             // Home first: LauncherGuard puts the other launcher's services back off while Maverick holds Home.
@@ -1016,8 +1013,8 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
 
     // ---------- Profili ----------
 
-    fun addProfile(name: String, year: Int?) = settingsRepository.addProfile(name, year)
-    fun editProfile(id: String, name: String, year: Int?) = settingsRepository.editProfile(id, name, year)
+    fun addProfile(name: String) = settingsRepository.addProfile(name)
+    fun renameProfile(id: String, name: String) = settingsRepository.renameProfile(id, name)
     fun switchProfile(id: String) { settingsRepository.switchProfile(id); _dockVisible.value = false }
     fun deleteProfile(id: String) = settingsRepository.deleteProfile(id)
 

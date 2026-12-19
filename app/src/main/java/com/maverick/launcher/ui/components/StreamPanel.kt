@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -29,7 +28,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -66,23 +64,23 @@ import com.maverick.launcher.data.ContentItem
 import com.maverick.launcher.data.ContentType
 import com.maverick.launcher.data.Episode
 import com.maverick.launcher.data.StreamLink
+import com.maverick.launcher.ui.theme.LocalAccent
 import com.maverick.launcher.ui.LauncherActions
 import com.maverick.launcher.ui.StreamWindow
 import com.maverick.launcher.ui.i18n.LocalStrings
-import com.maverick.launcher.ui.theme.Accents
 
 /**
  * Tecno staklo: providno telo kroz koje se vidi zamucena pozadina, svetla ivica koja se "lomi" (jaka gore levo,
  * slaba u sredini, odsjaj dole desno), tanak unutrasnji rub i mek odsjaj pri vrhu.
  */
-fun Modifier.liquidGlass(radius: Dp): Modifier = drawBehind {
+fun Modifier.liquidGlass(radius: Dp, accent: Color): Modifier = drawBehind {
     val r = CornerRadius(radius.toPx())
     val d = density
     for (i in 1..5) drawRoundRect(Color.Black.copy(alpha = 0.07f), Offset(-i * 3f * d, -i * 2f * d + 6f * d), Size(size.width + i * 6f * d, size.height + i * 5f * d), CornerRadius(r.x + i * 3f * d))
     drawRoundRect(Color(0xFF17110C).copy(alpha = 0.58f), cornerRadius = r)
     drawRoundRect(
         Brush.linearGradient(
-            0f to Color.White.copy(alpha = 0.20f), 0.35f to Color.White.copy(alpha = 0.05f), 0.7f to Color.White.copy(alpha = 0.03f), 1f to Accents.Media.copy(alpha = 0.10f),
+            0f to Color.White.copy(alpha = 0.20f), 0.35f to Color.White.copy(alpha = 0.05f), 0.7f to Color.White.copy(alpha = 0.03f), 1f to accent.copy(alpha = 0.10f),
             start = Offset.Zero, end = Offset(size.width, size.height),
         ),
         cornerRadius = r,
@@ -118,7 +116,7 @@ fun StreamPanel(window: StreamWindow, focusEnabled: Boolean, actions: LauncherAc
                     val g = grow.value
                     scaleX = 0.86f + 0.14f * g; scaleY = 0.86f + 0.14f * g; alpha = g.coerceIn(0f, 1f)
                 }
-                .liquidGlass(34.dp)
+                .liquidGlass(34.dp, LocalAccent.current)
                 .padding(24.dp),
         ) {
             window.item?.let { Streams(window, it, focusEnabled, actions) }
@@ -148,7 +146,7 @@ private fun Streams(w: StreamWindow, item: ContentItem, focusEnabled: Boolean, a
 
     Column(Modifier.fillMaxSize()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(114.dp, 64.dp).clip(RoundedCornerShape(12.dp)).drawBehind { drawArtwork(item) }) { Artwork(item, Modifier.matchParentSize()) }
+            Box(Modifier.size(114.dp, 64.dp).clip(RoundedCornerShape(12.dp))) { Artwork(item, Modifier.matchParentSize()) }
             Column(Modifier.padding(start = 16.dp)) {
                 Text(item.title, color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val meta = listOfNotNull(
@@ -187,7 +185,7 @@ private fun Streams(w: StreamWindow, item: ContentItem, focusEnabled: Boolean, a
                     onClick = { actions.pickAddon(addon); wantLinks = true },
                 ) {
                     if (addon.logo != null && !inspection) AsyncImage(addon.logo, null, contentScale = ContentScale.Fit, modifier = Modifier.size(20.dp).clip(RoundedCornerShape(5.dp)))
-                    else Icon(Icons.Filled.Extension, null, tint = if (on) Accents.Media else Color.White.copy(alpha = 0.7f), modifier = Modifier.size(18.dp))
+                    else Icon(Icons.Filled.Extension, null, tint = if (on) LocalAccent.current else Color.White.copy(alpha = 0.7f), modifier = Modifier.size(18.dp))
                     Text(addon.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
                 }
             }
@@ -251,7 +249,7 @@ private fun Episodes(w: StreamWindow, focusEnabled: Boolean, actions: LauncherAc
 @Composable
 private fun EpisodeOption(e: Episode, selected: Boolean, focusEnabled: Boolean, onClick: () -> Unit) {
     GlassOption(selected, focusEnabled, modifier = Modifier.width(170.dp), compact = true, radius = 12.dp, onClick = onClick) {
-        Text("${e.number}", color = if (selected) Accents.Media else Color.White.copy(alpha = 0.6f), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Text("${e.number}", color = if (selected) LocalAccent.current else Color.White.copy(alpha = 0.6f), fontSize = 15.sp, fontWeight = FontWeight.Bold)
         Text(e.title, Modifier.padding(start = 9.dp), color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -278,8 +276,8 @@ private fun GlassOption(
             .onFocusChanged { if (it.isFocused && !focused) onFocused(); focused = it.isFocused }
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
             .amberFocus({ amount }, radius)
-            .background(if (selected) Accents.Media.copy(alpha = 0.20f + 0.1f * amount) else Color.White.copy(alpha = 0.07f + 0.1f * amount), shape)
-            .border(if (focused) 2.dp else 1.dp, if (focused || selected) Accents.Media.copy(alpha = if (focused) 1f else 0.6f) else Color.White.copy(alpha = 0.16f), shape)
+            .background(if (selected) LocalAccent.current.copy(alpha = 0.20f + 0.1f * amount) else Color.White.copy(alpha = 0.07f + 0.1f * amount), shape)
+            .border(if (focused) 2.dp else 1.dp, if (focused || selected) LocalAccent.current.copy(alpha = if (focused) 1f else 0.6f) else Color.White.copy(alpha = 0.16f), shape)
             .padding(horizontal = if (compact) 12.dp else 16.dp, vertical = if (compact) 6.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         content = content,
@@ -301,14 +299,14 @@ private fun LinkRow(link: StreamLink, focusEnabled: Boolean, modifier: Modifier 
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
             .amberFocus({ amount }, 14.dp)
             .background(Color.White.copy(alpha = 0.05f + 0.11f * amount), shape)
-            .border(if (on) 2.dp else 1.dp, if (on) Accents.Media else Color.White.copy(alpha = 0.09f), shape)
+            .border(if (on) 2.dp else 1.dp, if (on) LocalAccent.current else Color.White.copy(alpha = 0.09f), shape)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.width(54.dp)) {
             Text(
                 link.quality ?: "–", color = if (link.quality == "4K") Color(0xFF1B120A) else Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.background(if (link.quality == "4K") Accents.Media else Color.White.copy(alpha = 0.14f), RoundedCornerShape(7.dp)).padding(horizontal = 7.dp, vertical = 2.dp),
+                modifier = Modifier.background(if (link.quality == "4K") LocalAccent.current else Color.White.copy(alpha = 0.14f), RoundedCornerShape(7.dp)).padding(horizontal = 7.dp, vertical = 2.dp),
             )
         }
         Text(link.title, Modifier.weight(1f).padding(start = 6.dp, end = 12.dp), color = Color.White.copy(alpha = if (on) 1f else 0.86f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -317,6 +315,6 @@ private fun LinkRow(link: StreamLink, focusEnabled: Boolean, modifier: Modifier 
             Text(it, Modifier.padding(start = 5.dp, end = 14.dp), color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp)
         }
         link.size?.let { Text(it, Modifier.width(66.dp), color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp, maxLines = 1) }
-        Icon(Icons.Filled.PlayArrow, null, tint = if (on) Accents.Media else Color.White.copy(alpha = 0.35f), modifier = Modifier.size(20.dp))
+        Icon(Icons.Filled.PlayArrow, null, tint = if (on) LocalAccent.current else Color.White.copy(alpha = 0.35f), modifier = Modifier.size(20.dp))
     }
 }

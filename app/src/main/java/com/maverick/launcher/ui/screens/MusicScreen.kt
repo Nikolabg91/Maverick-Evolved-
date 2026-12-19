@@ -3,7 +3,6 @@ package com.maverick.launcher.ui.screens
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -52,7 +51,6 @@ import com.maverick.launcher.ui.components.GlassBubble
 import com.maverick.launcher.ui.components.LiveClock
 import com.maverick.launcher.ui.components.OriginBadge
 import com.maverick.launcher.ui.components.SectionHeader
-import com.maverick.launcher.ui.components.drawArtwork
 import com.maverick.launcher.ui.i18n.LocalStrings
 import com.maverick.launcher.ui.theme.Accents
 
@@ -247,7 +245,7 @@ private fun MusicBubble(
 
 @Composable
 private fun Cover(item: ContentItem, modifier: Modifier) {
-    Box(modifier.drawBehind { drawArtwork(item) }) { Artwork(item, Modifier.matchParentSize()) }
+    Artwork(item, modifier)
 }
 
 @Composable

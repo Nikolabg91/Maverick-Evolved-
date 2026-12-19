@@ -41,7 +41,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -52,7 +51,6 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -69,11 +67,10 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import com.maverick.launcher.ui.Screen
 import com.maverick.launcher.ui.components.LiveClock
-import com.maverick.launcher.ui.components.LocalHeaderBackground
 import com.maverick.launcher.ui.components.SectionHeader
 import com.maverick.launcher.ui.components.topFade
 import com.maverick.launcher.ui.screens.RestoreFocus
-import com.maverick.launcher.ui.theme.Accents
+import com.maverick.launcher.ui.theme.LocalAccent
 
 /** Kategorija na levoj strani stranice podesavanja; [content] su njene opcije desno. */
 class SettingsSection(
@@ -156,7 +153,7 @@ fun SettingsSplitPage(
                         .weight(1f)
                         .fillMaxWidth()
                         .onFocusChanged { rightHasFocus = it.hasFocus }
-                        .topFade(LocalHeaderBackground.current, 6.dp),
+                        .topFade(6.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     contentPadding = PaddingValues(start = 4.dp, end = 8.dp, top = 6.dp, bottom = 140.dp),
                 ) {
@@ -192,7 +189,7 @@ private fun CategoryRow(
         if (it.isFocused) onFocused()
         focused = it.isFocused
     }) {
-        Icon(section.icon, null, tint = if (selected) Accents.Settings else Color.White.copy(alpha = 0.8f), modifier = Modifier.size(22.dp))
+        Icon(section.icon, null, tint = if (selected) LocalAccent.current else Color.White.copy(alpha = 0.8f), modifier = Modifier.size(22.dp))
         Column(Modifier.weight(1f)) {
             Text(section.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             section.summary?.let {
@@ -211,7 +208,7 @@ fun GlassRowBase(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     selected: Boolean = false,
-    accent: Color = Accents.Settings,
+    accent: Color = LocalAccent.current,
     content: @Composable RowScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(18.dp)
@@ -280,7 +277,7 @@ fun SwitchRow(title: String, desc: String?, checked: Boolean, focusEnabled: Bool
         Box(
             Modifier
                 .size(46.dp, 26.dp)
-                .background(if (checked) Accents.Settings.copy(alpha = 0.75f) else Color.White.copy(alpha = 0.15f), CircleShape)
+                .background(if (checked) LocalAccent.current.copy(alpha = 0.75f) else Color.White.copy(alpha = 0.15f), CircleShape)
                 .border(1.dp, Color.White.copy(alpha = 0.3f), CircleShape)
                 .padding(3.dp),
         ) {
@@ -309,8 +306,8 @@ fun CheckRow(
         Box(
             Modifier
                 .size(24.dp)
-                .background(if (checked) Accents.Settings else Color.Transparent, if (radio) CircleShape else RoundedCornerShape(7.dp))
-                .border(1.5.dp, if (checked) Accents.Settings else Color.White.copy(alpha = 0.45f), if (radio) CircleShape else RoundedCornerShape(7.dp)),
+                .background(if (checked) LocalAccent.current else Color.Transparent, if (radio) CircleShape else RoundedCornerShape(7.dp))
+                .border(1.5.dp, if (checked) LocalAccent.current else Color.White.copy(alpha = 0.45f), if (radio) CircleShape else RoundedCornerShape(7.dp)),
             contentAlignment = Alignment.Center,
         ) {
             if (checked) Icon(Icons.Filled.Check, null, tint = Color.Black.copy(alpha = 0.8f), modifier = Modifier.size(16.dp))

@@ -14,8 +14,8 @@ android {
         applicationId = "com.maverick.evolved"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.0.0-alpha2"
+        versionCode = 3
+        versionName = "1.0.0-alpha3"
         // -PtestInstall: APK koji se ne prijavljuje kao launcher, za probu pored starog Mavericka
         // (njegov servis za Home dugme bi svaki drugi launcher odmah sklonio sa ekrana).
         manifestPlaceholders["homeCategory"] =
@@ -45,6 +45,10 @@ android {
     testOptions {
         unitTests.all { it.maxHeapSize = "1536m" }
     }
+}
+
+composeCompiler {
+    stabilityConfigurationFiles.add(project.layout.projectDirectory.file("compose_stability.conf"))
 }
 
 dependencies {

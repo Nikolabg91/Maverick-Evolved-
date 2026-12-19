@@ -37,17 +37,12 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Icon
-import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Text
 import kotlinx.coroutines.launch
 import kotlin.math.max
 import androidx.compose.runtime.key
@@ -109,11 +104,10 @@ fun Dock(
     onReorderDone: () -> Unit = {},
 ) {
     val inspection = LocalInspectionMode.current
-    val preview = LocalAnimPreview.current.takeIf { inspection }
-    // Tema Neon: svoja traka (siljati krajevi, neonski uglovi), brzo otvaranje iz centra, bez vrtloga.
-    val neon = LocalSurfaceStyle.current == com.maverick.launcher.data.HomeLayout.NEON
+    // Tema Neon: svoja traka (siljati krajevi, neonski uglovi), brzo otvaranje iz centra.
+    val neon = LocalSurfaceStyle.current == com.maverick.launcher.data.LauncherTheme.NEON
     val inflate = remember { Animatable(if (inspection && visible) 1f else 0f) }
-    val progress = { preview ?: inflate.value }
+    val progress = { inflate.value }
     val wobbleTime = remember { mutableFloatStateOf(0f) }
     val wobbleAmp = remember { mutableFloatStateOf(0f) }
     var rendered by remember { mutableStateOf(inspection && visible) }
@@ -124,7 +118,7 @@ fun Dock(
     val requesterMap = remember { HashMap<String, FocusRequester>() }
     val requesters = allEntries.associate { it.key to requesterMap.getOrPut(it.key) { FocusRequester() } }
     val firstItem = allEntries.firstOrNull()?.let { requesters[it.key] } ?: remember { FocusRequester() }
-    val organic = LocalSurfaceStyle.current == com.maverick.launcher.data.HomeLayout.BUBBLES
+    val organic = LocalSurfaceStyle.current == com.maverick.launcher.data.LauncherTheme.BUBBLES
     // Sa mnogo stavki mehurici se smanje da ceo dock stane na ekran (najmanje 42dp, posle toga se lista pomera).
     val bubble = dockBubble(dockSize, navEntries.size + appEntries.size)
 
@@ -323,6 +317,6 @@ private fun DockItem(
 /** Tanka staklena crtica uz levu ivicu: tu je dock (levo sa prve stavke, Home ili MENU ga otvaraju). Ne prima fokus. */
 @Composable
 fun DockHandle(modifier: Modifier = Modifier) {
-    val color = if (LocalSurfaceStyle.current == com.maverick.launcher.data.HomeLayout.NEON) Neon.Cyan else Color.White
+    val color = if (LocalSurfaceStyle.current == com.maverick.launcher.data.LauncherTheme.NEON) Neon.Cyan else Color.White
     Box(modifier.size(4.dp, 64.dp).background(color.copy(alpha = 0.32f), CircleShape))
 }

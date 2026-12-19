@@ -1,14 +1,8 @@
 package com.maverick.launcher.ui.components
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -18,21 +12,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
@@ -44,114 +30,28 @@ import com.maverick.launcher.data.ContentType
 import com.maverick.launcher.ui.i18n.LocalStrings
 import com.maverick.launcher.ui.i18n.Strings
 import com.maverick.launcher.data.Provider
-import com.maverick.launcher.ui.theme.Accents
 import kotlin.random.Random
-
-/** Banner filma/serije/videa/kanala. U donjem desnom uglu je bedz servisa na kom je ORIGINALNO izasao. */
-@Composable
-fun MediaCard(
-    item: ContentItem,
-    width: Dp,
-    height: Dp,
-    focusEnabled: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    large: Boolean = false,
-) {
-    val strings = LocalStrings.current
-    var focused by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(if (focused) 1.04f else 1f, spring(dampingRatio = 0.8f, stiffness = 380f), label = "cardScale")
-    val shape = RoundedCornerShape(if (large) 26.dp else 20.dp)
-    Box(
-        modifier = modifier
-            .size(width, height)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .focusProperties { canFocus = focusEnabled }
-            .onFocusChanged { focused = it.isFocused }
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
-            .clip(shape)
-            .drawBehind { drawArtwork(item) }
-            .border(
-                width = if (focused) 2.5.dp else 1.dp,
-                color = Color.White.copy(alpha = if (focused) 0.95f else 0.14f),
-                shape = shape,
-            ),
-    ) {
-        Artwork(item, Modifier.matchParentSize())
-        Box(
-            Modifier
-                .matchParentSize()
-                .background(Brush.verticalGradient(0.4f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.78f))),
-        )
-        Column(
-            Modifier
-                .align(Alignment.BottomStart)
-                .padding(start = if (large) 20.dp else 14.dp, bottom = if (large) 18.dp else 12.dp, end = if (large) 110.dp else 76.dp),
-        ) {
-            Text(
-                text = item.title,
-                color = Color.White,
-                fontWeight = FontWeight.Bold,
-                fontSize = if (large) 22.sp else 14.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = item.remainingMinutes?.let { listOfNotNull(item.subtitle, strings.remaining(it)).joinToString(" • ") }
-                    ?: item.subtitle
-                    ?: listOfNotNull(itemLabel(item, strings), item.year?.toString()).joinToString(" • "),
-                color = Color.White.copy(alpha = 0.7f),
-                fontSize = if (large) 13.sp else 11.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            item.progress?.let { p ->
-                Box(
-                    Modifier
-                        .padding(top = 6.dp)
-                        .fillMaxWidth()
-                        .height(3.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(Color.White.copy(alpha = 0.22f)),
-                ) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth(p)
-                            .height(3.dp)
-                            .background(Accents.Media),
-                    )
-                }
-            }
-        }
-        OriginBadge(
-            provider = item.origin,
-            small = !large,
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(if (large) 16.dp else 10.dp),
-        )
-    }
-}
 
 /** Samo za screenshot testove: slike sa diska umesto interneta. */
 val LocalPreviewArt = androidx.compose.runtime.staticCompositionLocalOf<(ContentItem) -> androidx.compose.ui.graphics.ImageBitmap?> { { null } }
 
-/** Slika (poster/pozadina/thumbnail) preko apstraktne rezervne grafike. */
+/** Slika (poster/pozadina/thumbnail); dok ne stigne (ili ako je nema) crta se apstraktna grafika, a posle samo slika. */
 @Composable
 fun Artwork(item: ContentItem, modifier: Modifier = Modifier) {
     if (LocalInspectionMode.current) {
-        LocalPreviewArt.current(item)?.let { androidx.compose.foundation.Image(it, null, modifier, contentScale = ContentScale.Crop) }
+        val art = LocalPreviewArt.current(item)
+        if (art == null) Box(modifier.drawBehind { drawArtwork(item) })
+        else androidx.compose.foundation.Image(art, null, modifier, contentScale = ContentScale.Crop)
         return
     }
-    if (item.imageUrl == null) return
+    if (item.imageUrl == null) return Box(modifier.drawBehind { drawArtwork(item) })
+    var loaded by remember(item.imageUrl) { mutableStateOf(false) }
     AsyncImage(
         model = item.imageUrl,
         contentDescription = null,
         contentScale = ContentScale.Crop,
-        modifier = modifier,
+        onSuccess = { loaded = true },
+        modifier = modifier.drawBehind { if (!loaded) drawArtwork(item) },
     )
 }
 

@@ -19,7 +19,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Text
 import com.maverick.launcher.ui.Screen
 import com.maverick.launcher.ui.i18n.LocalStrings
 
@@ -28,7 +27,7 @@ import com.maverick.launcher.ui.i18n.LocalStrings
 fun SectionCircle(screen: Screen, modifier: Modifier = Modifier, size: Dp = 92.dp) {
     val outline = remember { OutlineBuilder(48) }
     val title = LocalStrings.current.title(screen)
-    val neon = LocalSurfaceStyle.current == com.maverick.launcher.data.HomeLayout.NEON
+    val neon = LocalSurfaceStyle.current == com.maverick.launcher.data.LauncherTheme.NEON
     val neonColor = Neon.forKey(when (screen) { Screen.MEDIA -> "media"; Screen.MUSIC -> "music"; Screen.APPS -> "apps"; Screen.SEARCH -> "tv"; else -> "settings" })
     Box(
         modifier = modifier

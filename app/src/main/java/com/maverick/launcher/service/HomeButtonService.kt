@@ -40,7 +40,7 @@ class HomeButtonService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
-        if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || !settings.skipStockLauncher) return
+        if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || !settings.overrideHome) return
         val pkg = event.packageName?.toString() ?: return
         if (pkg == packageName || System.currentTimeMillis() < allowOthersUntil) return
         if (pkg in otherHomes()) {

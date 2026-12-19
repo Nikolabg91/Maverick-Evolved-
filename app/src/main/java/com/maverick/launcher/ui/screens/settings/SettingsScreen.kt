@@ -12,10 +12,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Android
-import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -38,7 +37,6 @@ import com.maverick.launcher.ui.Screen
 import com.maverick.launcher.ui.components.GlassBubble
 import com.maverick.launcher.ui.components.LiveClock
 import com.maverick.launcher.ui.components.SectionHeader
-import com.maverick.launcher.ui.components.StatusIcons
 import com.maverick.launcher.ui.components.sharedSection
 import com.maverick.launcher.ui.i18n.LocalStrings
 import com.maverick.launcher.ui.screens.RestoreFocus
@@ -52,31 +50,24 @@ fun SettingsScreen(state: LauncherUiState, actions: LauncherActions, focusEnable
     val reqs = remember { HashMap<String, FocusRequester>() }
     fun req(key: String) = reqs.getOrPut(key) { FocusRequester() }
     RestoreFocus(req(com.maverick.launcher.ui.screens.FocusMemory[Screen.SETTINGS.name] ?: Screen.SET_GENERAL.name), focusEnabled)
-    val generalSub = s.setGeneralDesc
 
     Column(Modifier.fillMaxSize()) {
         SectionHeader(
             screen = Screen.SETTINGS,
-            trailing = {
-                // isti raspored kao na pocetnom ekranu: ikone stanja, pa sat skroz desno
-                StatusIcons(state.network, state.bluetooth, state.activeProfile?.name, state.battery)
-                androidx.compose.foundation.layout.Spacer(Modifier.width(18.dp))
-                LiveClock()
-            },
+            trailing = { LiveClock() },
         )
         Box(Modifier.fillMaxSize().padding(bottom = 78.dp), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(22.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(30.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Tile(Screen.SET_GENERAL, req(Screen.SET_GENERAL.name), Icons.Filled.Tune, s.general, generalSub, 300.dp, 180.dp, 41, focusEnabled, actions)
+                    Tile(Screen.SET_GENERAL, req(Screen.SET_GENERAL.name), Icons.Filled.Tune, s.general, s.setGeneralDesc, 300.dp, 180.dp, 41, focusEnabled, actions)
                     Tile(Screen.SET_APPEARANCE, req(Screen.SET_APPEARANCE.name), Icons.Filled.Palette, s.appearance, s.setAppearanceDesc, 250.dp, 170.dp, 47, focusEnabled, actions)
-                    Tile(Screen.SET_APPS, req(Screen.SET_APPS.name), Icons.Filled.Apps, s.appSources, s.setAppsDesc, 260.dp, 175.dp, 59, focusEnabled, actions)
+                    Tile(Screen.SET_APPS, req(Screen.SET_APPS.name), Icons.Filled.VideoLibrary, s.appSources, s.setAppsDesc, 260.dp, 175.dp, 59, focusEnabled, actions)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(30.dp), verticalAlignment = Alignment.CenterVertically) {
                     Tile(
                         Screen.SET_PROFILE, req(Screen.SET_PROFILE.name), Icons.Filled.Person, s.profile,
                         state.activeProfile?.name ?: s.setProfileDesc, 340.dp, 112.dp, 61, focusEnabled, actions, horizontal = true,
                     )
-                    Tile(Screen.SET_LANGUAGE, req(Screen.SET_LANGUAGE.name), Icons.Filled.Translate, s.language, state.settings.language.label, 220.dp, 112.dp, 67, focusEnabled, actions, horizontal = true)
                     // Android podesavanja: otvara sistemska podesavanja.
                     GlassBubble(
                         onClick = actions.openSystemSettings,

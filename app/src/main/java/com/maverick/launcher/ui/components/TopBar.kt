@@ -1,9 +1,5 @@
 package com.maverick.launcher.ui.components
 
-import androidx.compose.ui.graphics.asComposePath
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.text.drawText
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
@@ -13,16 +9,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.material.icons.filled.Bluetooth
-import androidx.compose.material.icons.filled.BluetoothDisabled
-import androidx.compose.material.icons.filled.Cloud
-import androidx.compose.material.icons.filled.CloudQueue
-import androidx.compose.material.icons.filled.Dehaze
-import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.SettingsEthernet
-import androidx.compose.material.icons.filled.Umbrella
-import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material.icons.outlined.AccountCircle
@@ -37,10 +25,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Icon
-import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.maverick.launcher.data.BluetoothStatus
 import com.maverick.launcher.data.NetworkStatus
@@ -53,9 +39,6 @@ import com.maverick.launcher.ui.i18n.LocalStrings
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.filled.BatteryChargingFull
@@ -81,41 +64,31 @@ fun rememberNow(): Date {
 /** Sta se vidi u gornjoj traci (Podesavanja -> Izgled). */
 val LocalStatusBar = staticCompositionLocalOf { StatusBarSettings() }
 
+/** Sat: isti stil i velicina na svim ekranima. */
 @Composable
-fun LiveClock(size: androidx.compose.ui.unit.TextUnit = 44.sp) {
+fun LiveClock() {
     val bar = LocalStatusBar.current
     if (!bar.clock) return
     val now = rememberNow()
-    ClockFace(remember(now) { SimpleDateFormat("HH:mm", Locale.US).format(now) }, bar.clockStyle, size * bar.clockSize.scale)
+    ClockFace(remember(now) { SimpleDateFormat("HH:mm", Locale.US).format(now) }, bar.clockStyle, 23.sp * bar.clockSize.scale)
 }
 
-/** Sat u izabranom stilu (Podesavanja -> Izgled -> Sat). */
+/** Sat u izabranom stilu (Podesavanja -> Izgled -> Sat i gornja traka). Puno belo, da se cita i preko slike. */
 @Composable
-fun ClockFace(text: String, style: ClockStyle, size: androidx.compose.ui.unit.TextUnit = 44.sp) {
+fun ClockFace(text: String, style: ClockStyle, size: androidx.compose.ui.unit.TextUnit) {
     when (style) {
-        ClockStyle.GLASS -> GlassClockText(text, size)
-        ClockStyle.OUTLINE -> GlassClockText(text, size, outline = true)
+        ClockStyle.CLASSIC -> ClockText(text, FontWeight.SemiBold, size)
+        ClockStyle.THIN -> ClockText(text, FontWeight.Light, size * 1.1f)
+        ClockStyle.BOLD -> ClockText(text, FontWeight.Black, size)
         // tackice 5x7: visina ~ visina cifara ostalih stilova
-        ClockStyle.DOTS -> DotMatrixText(text, dot = (size.value * 0.092f).dp, color = Color.White.copy(alpha = 0.9f))
-        ClockStyle.THIN -> Text(
-            text,
-            color = Color.White.copy(alpha = 0.92f),
-            style = TextStyle(
-                fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Thin, fontSize = size * 1.12f,
-                letterSpacing = 0.sp, fontFeatureSettings = "tnum",
-            ),
-        )
-        ClockStyle.BOLD -> Text(
-            text,
-            color = Color.White.copy(alpha = 0.95f),
-            style = TextStyle(
-                fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Black, fontSize = size,
-                letterSpacing = 0.5.sp, fontFeatureSettings = "tnum",
-            ),
-        )
+        ClockStyle.DOTS -> DotMatrixText(text, dot = (size.value * 0.092f).dp, color = Color.White)
         ClockStyle.SEGMENT -> SegmentClockText(text, size)
     }
 }
+
+@Composable
+private fun ClockText(text: String, weight: FontWeight, size: androidx.compose.ui.unit.TextUnit) =
+    Text(text, color = Color.White, fontSize = size, fontWeight = weight, maxLines = 1, style = TextStyle(fontFeatureSettings = "tnum"))
 
 /** Segmenti a..g za cifre 0-9 (a gore, pa u smeru kazaljke, g sredina). */
 private val SEGMENTS = arrayOf("abcdef", "bc", "abdeg", "abcdg", "bcfg", "acdfg", "acdefg", "abc", "abcdefg", "abcdfg")
@@ -165,133 +138,6 @@ private fun SegmentClockText(text: String, size: androidx.compose.ui.unit.TextUn
     }
 }
 
-/**
- * "Stakleni" sat: zaobljeni debeli brojevi, prelaz bele u providno,
- * mek beli sjaj i tanka svetla ivica. Sistemski font, bez dodatnih fajlova.
- */
-@Composable
-fun GlassClockText(text: String, size: androidx.compose.ui.unit.TextUnit = 44.sp, outline: Boolean = false) {
-    val base = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = size,
-        letterSpacing = 1.sp, // cifre se ne dodiruju
-        fontFeatureSettings = "tnum",
-    )
-    // Matirano staklo sa cistom belom ivicom: obris cifara iz fonta (Paint.getTextPath) spojen u jedan
-    // oblik (Path union), pa se crta samo spoljna kontura, bez linija koje se seku unutar cifara.
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    val px = with(density) { size.toPx() }
-    val pad = with(density) { 3.dp.toPx() }
-    val glyphs = remember(text, px) {
-        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            textSize = px
-            typeface = if (android.os.Build.VERSION.SDK_INT >= 28) android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, 600, false)
-            else android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, android.graphics.Typeface.BOLD)
-            letterSpacing = 0.03f // cifre se ne dodiruju
-            fontFeatureSettings = "tnum"
-        }
-        val fm = paint.fontMetrics
-        val raw = android.graphics.Path()
-        paint.getTextPath(text, 0, text.length, 0f, -fm.ascent, raw)
-        val merged = android.graphics.Path(raw).apply { op(raw, android.graphics.Path.Op.UNION) }
-        Triple(merged.asComposePath(), paint.measureText(text), fm.descent - fm.ascent)
-    }
-    val (outline_, tw, th) = glyphs
-    val w = with(density) { (tw + 2 * pad).toDp() }
-    val h = with(density) { (th + 2 * pad).toDp() }
-    androidx.compose.foundation.Canvas(Modifier.size(w, h)) {
-        translate(pad, pad) {
-            // samo obris cifara (stil "Obris")
-            if (outline) {
-                drawPath(outline_, Color.White.copy(alpha = 0.85f), style = Stroke(width = px * 0.035f))
-                return@translate
-            }
-            // matirano staklo: mlecno belo, svetlije gore
-            drawPath(
-                outline_,
-                Brush.verticalGradient(
-                    0f to Color.White.copy(alpha = 0.62f),
-                    0.5f to Color.White.copy(alpha = 0.46f),
-                    1f to Color.White.copy(alpha = 0.36f),
-                    startY = 0f, endY = th,
-                ),
-            )
-        }
-    }
-}
-
-/** Desna grupa: mreza, Bluetooth, baterija i profil (profil samo ako je definisan). */
-@Composable
-fun StatusIcons(
-    network: NetworkStatus,
-    bluetooth: BluetoothStatus,
-    profileName: String? = null,
-    battery: BatteryStatus = BatteryStatus(),
-) {
-    val show = LocalStatusBar.current
-    var first = !show.clock
-    @Composable
-    fun gap() {
-        if (!first) Spacer(Modifier.width(10.dp))
-        first = false
-    }
-    if (show.clock) Spacer(Modifier.width(8.dp))
-    if (show.network) {
-        gap()
-        GlassCircle {
-            StatusIcon(
-                icon = when (network) {
-                    NetworkStatus.WIFI -> Icons.Filled.Wifi
-                    NetworkStatus.ETHERNET, NetworkStatus.OTHER -> Icons.Filled.SettingsEthernet
-                    NetworkStatus.NONE -> Icons.Filled.WifiOff
-                },
-                dim = network == NetworkStatus.NONE,
-            )
-        }
-    }
-    if (show.bluetooth && bluetooth != BluetoothStatus.UNAVAILABLE) {
-        gap()
-        GlassCircle {
-            StatusIcon(
-                icon = if (bluetooth == BluetoothStatus.ON) Icons.Filled.Bluetooth else Icons.Filled.BluetoothDisabled,
-                dim = bluetooth == BluetoothStatus.OFF,
-            )
-        }
-    }
-    if (show.battery && battery.present) {
-        gap()
-        GlassPill {
-            Icon(
-                if (battery.charging) Icons.Filled.BatteryChargingFull else Icons.Filled.BatteryStd,
-                contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp),
-            )
-            Text("${battery.level}%", style = MaterialTheme.typography.labelLarge, color = Color.White)
-        }
-    }
-    if (profileName != null) {
-        gap()
-        GlassPill {
-            Icon(Icons.Outlined.AccountCircle, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
-            Text(
-                text = profileName.uppercase(),
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                color = Color.White,
-            )
-        }
-    }
-}
-
-@Composable
-private fun StatusIcon(icon: ImageVector, dim: Boolean) {
-    Icon(
-        imageVector = icon,
-        contentDescription = null,
-        tint = Color.White.copy(alpha = if (dim) 0.4f else 0.92f),
-        modifier = Modifier.size(20.dp),
-    )
-}
-
 /** Gornja traka: levo logo, u sredini glavni meni ([center]), desno mreza i sat (ispod njega prognoza i datum). */
 @Composable
 fun EvoTopBar(
@@ -318,13 +164,13 @@ fun EvoTopBar(
             Text("MAVERICK", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, letterSpacing = 1.sp)
         }
         Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically, content = center)
-        Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.align(Alignment.CenterEnd).widthIn(max = 245.dp), verticalAlignment = Alignment.CenterVertically) {
             // Status u tri kratka reda, pa podesavanja, pa sat: sve staje desno od menija i pretrage.
             val lines = listOfNotNull(
                 listOfNotNull(weather?.temperature?.takeIf { show.weather }?.let { "$it°" }, weather?.city?.takeIf { show.location && it.isNotBlank() }).joinToString("  ·  ").ifBlank { null },
                 if (show.date) remember(now.time / 86_400_000L, strings) { formatDate(now, strings.dateFormat, strings.englishDate) } else null,
             )
-            androidx.compose.foundation.layout.Column(Modifier.widthIn(max = 122.dp), horizontalAlignment = Alignment.End) {
+            androidx.compose.foundation.layout.Column(Modifier.weight(1f, fill = false).widthIn(max = 122.dp), horizontalAlignment = Alignment.End) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(7.dp)) {
                     val dim = Color.White.copy(alpha = 0.8f)
                     @Composable
@@ -339,11 +185,7 @@ fun EvoTopBar(
             Spacer(Modifier.width(6.dp))
             beforeClock()
             Spacer(Modifier.width(4.dp))
-            // Mali sat: puno belo umesto mutnog stakla, da se cita preko slike; ostali stilovi ostaju.
-            if (show.clock && show.clockStyle == ClockStyle.GLASS) Text(
-                remember(now) { SimpleDateFormat("HH:mm", Locale.US).format(now) }, color = Color.White,
-                fontSize = 23.sp * show.clockSize.scale, fontWeight = FontWeight.SemiBold, style = TextStyle(fontFeatureSettings = "tnum"),
-            ) else LiveClock(25.sp)
+            LiveClock()
         }
     }
 }

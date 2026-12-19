@@ -15,7 +15,6 @@ import java.util.Calendar
 
 /** Svi izvori sadrzaja za Bioskop, Muziku i pretragu. [installed] = paket -> ime instaliranih aplikacija. */
 interface ContentRepository {
-    /** Brzo: bez mrezne provere originala (koriste se samo vec poznati). */
     /** Sadrzaj jednog servisa (podmeni ispod Filmova/Serija): popularno, novo i po zanrovima. */
     suspend fun serviceFeed(tab: MediaTab, service: StreamingService, settings: LauncherSettings, installed: Map<String, String>): MediaFeed = MediaFeed()
     suspend fun feed(tab: MediaTab, settings: LauncherSettings, installed: Map<String, String>): MediaFeed
@@ -34,12 +33,15 @@ interface ContentRepository {
     suspend fun music(settings: LauncherSettings, installed: Map<String, String>): MusicFeed
     /** Pretraga muzike (sa telefona): sadrzaj muzickih aplikacija, radio stanice, "pusti u aplikaciji X". */
     suspend fun searchMusic(query: String, settings: LauncherSettings, installed: Map<String, String>): List<SearchResult> = emptyList()
-    /** Aplikacije koje daju sadrzaj (za podesavanja feed-a i pretrage). */
-    suspend fun sources(installed: Map<String, String>): List<Provider>
+    /** Aplikacije koje zaista daju sadrzaj (za podesavanja feed-a i pretrage). */
+    suspend fun sources(installed: Map<String, String>): ContentSources
     /** Aplikacije koje mogu da daju muzicki feed (prvo muzicke), za izbor na ekranu Muzika. */
     suspend fun musicCandidates(installed: Map<String, String>): List<String> =
         Providers.MUSIC.flatMap { it.packageNames }.filter { it in installed }
 }
+
+/** Aplikacije ponudjene u Podesavanja -> Sadrzaj: [feed] za Filmove i Serije, [search] za pretragu. */
+data class ContentSources(val feed: List<Provider> = emptyList(), val search: List<Provider> = emptyList())
 
 /** Rezultat "pusti upit u muzickoj aplikaciji" (id = prefiks + paket). */
 const val MUSIC_SEARCH_PREFIX = "msearch:"
@@ -119,7 +121,6 @@ class RealContentRepository(context: Context) : ContentRepository {
 
     private suspend fun youtubeFeed(settings: LauncherSettings, installed: Map<String, String>): MediaFeed = withContext(Dispatchers.IO) {
         val yt = youtubeProvider(settings, installed)
-        if (!allowed(yt, settings.feedExcluded)) return@withContext MediaFeed()
         val isSmartTube = { pkg: String? -> pkg != null && pkg in yt.packageNames }
         fun ContentItem.asYoutube() = copy(origin = Providers.YOUTUBE, source = yt, availableOn = listOf(yt))
         val all = tv.channels(installed).filter { isSmartTube(it.packageName) }
@@ -198,7 +199,7 @@ class RealContentRepository(context: Context) : ContentRepository {
         apps.await().forEach { item -> results += SearchResult(item, item.source ?: item.origin) }
         val yt = youtubeProvider(settings, installed)
         val smartTube = yt.packageNames.firstOrNull { it in installed }
-        if (smartTube != null && allowed(yt, excluded)) {
+        if (smartTube != null) {
             results += SearchResult(
                 ContentItem(
                     id = YOUTUBE_SEARCH_ID,
@@ -305,15 +306,13 @@ class RealContentRepository(context: Context) : ContentRepository {
         (content + radios.await() + playIn).map { SearchResult(it, it.source ?: it.origin) }
     }
 
-    override suspend fun sources(installed: Map<String, String>): List<Provider> = withContext(Dispatchers.IO) {
-        allSources(installed).filter { p -> p.packageNames.none { isMusicApp(it) } }
-    }
-
-    private suspend fun allSources(installed: Map<String, String>): List<Provider> = withContext(Dispatchers.IO) {
+    override suspend fun sources(installed: Map<String, String>): ContentSources = withContext(Dispatchers.IO) {
+        // Aplikacije koje objavljuju kanale / Watch Next; muzika i Tube imaju svoja podesavanja.
         val publishing = (tv.watchNext(installed).mapNotNull { it.launchPackage } + tv.channels(installed).map { it.packageName })
-            .distinct().map { Providers.forPackage(it, installed[it]) }
-        val known = Providers.KNOWN.filter { p -> p.packageNames.any { it in installed } }
-        (listOf(Providers.STREMIO) + known + publishing).distinctBy { it.id }
+            .distinct().filter { !isMusicApp(it) }.map { Providers.forPackage(it, installed[it]) }.distinctBy { it.id } - Providers.SMARTTUBE
+        // U pretrazi se naslov nudi i u instaliranom servisu na kom je izasao.
+        val services = StreamingService.entries.map { it.provider }.filter { p -> p.packageNames.any { it in installed } }
+        ContentSources(feed = publishing, search = (listOf(Providers.STREMIO) + services + publishing).distinctBy { it.id })
     }
 
     override suspend fun musicCandidates(installed: Map<String, String>): List<String> = withContext(Dispatchers.IO) {
